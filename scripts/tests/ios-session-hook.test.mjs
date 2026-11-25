@@ -277,3 +277,22 @@ test('主动停止接收队列尾批，响应后迟到批不复活运行态、�
   assert.deepEqual(h.value.records.map(r => r.raw), ['new session']);
   assert.equal(h.value.status.sessionId, 'second'); assert.equal(h.value.status.receivedCount, 1);
 });
+
+test("正式工作区在设备枚举失败时仍能显示服务安装引导，刷新后清除", async () => {
+  const h = harness();
+  h.hook = useWorkspaceDevices;
+  h.handlers.ios_apple_service_needs_install = () => true;
+  h.handlers.ios_probe_list_devices = () => Promise.reject({ message: "设备通信不可用" });
+  h.render();
+  await tick();
+  h.render();
+  assert.equal(h.value.appleServiceNeedsInstall, true);
+  assert.equal(h.value.error, "设备通信不可用");
+
+  h.handlers.ios_apple_service_needs_install = () => false;
+  h.handlers.ios_probe_list_devices = () => [];
+  await h.value.refreshIos();
+  h.render();
+  assert.equal(h.value.appleServiceNeedsInstall, false);
+  assert.equal(h.value.error, "");
+});

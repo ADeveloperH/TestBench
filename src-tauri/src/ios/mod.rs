@@ -230,14 +230,30 @@ pub fn doctor(runtime: &IosRuntime) -> IosDoctorReport {
 }
 
 #[cfg(target_os = "windows")]
-fn apple_service_diagnostic() -> DiagnosticItem {
+fn query_apple_service() -> std::io::Result<std::process::Output> {
     use std::os::windows::process::CommandExt;
 
-    let output = std::process::Command::new("sc")
+    std::process::Command::new("sc.exe")
         .creation_flags(0x0800_0000)
         .args(["query", "Apple Mobile Device Service"])
-        .output();
-    match output {
+        .output()
+}
+
+pub fn apple_service_needs_install() -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        // ERROR_SERVICE_DOES_NOT_EXIST. Other failures do not establish that the service is absent.
+        query_apple_service().is_ok_and(|output| output.status.code() == Some(1060))
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        false
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn apple_service_diagnostic() -> DiagnosticItem {
+    match query_apple_service() {
         Ok(value) if value.status.success() => {
             let text = String::from_utf8_lossy(&value.stdout).to_ascii_uppercase();
             if text.contains("RUNNING") {

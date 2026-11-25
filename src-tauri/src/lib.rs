@@ -91,6 +91,32 @@ async fn ios_probe_doctor(
 }
 
 #[tauri::command]
+async fn ios_apple_service_needs_install() -> Result<bool, String> {
+    run_blocking(|| Ok(ios::apple_service_needs_install())).await
+}
+
+#[tauri::command]
+fn ios_open_apple_devices_store() -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        // Keep the Store URI fixed. This command accepts no shell arguments from the UI.
+        let status = std::process::Command::new("cmd.exe")
+            .args(["/C", "start", "", "ms-windows-store://pdp/?ProductId=9NP83LWLPZ9K"])
+            .status()
+            .map_err(|err| err.to_string())?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err(format!("打开 Microsoft Store 失败（{status}）"))
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        Err("仅 Windows 支持打开 Microsoft Store".into())
+    }
+}
+
+#[tauri::command]
 async fn ios_probe_list_devices(
     runtime: State<'_, ios::IosRuntime>,
 ) -> Result<Vec<ios_core::IosDevice>, ios_core::ProbeError> {
@@ -1337,6 +1363,8 @@ pub fn run() {
             list_devices,
             ios_probe_doctor,
             ios_probe_list_devices,
+            ios_apple_service_needs_install,
+            ios_open_apple_devices_store,
             ios_list_applications,
             ios_probe_start_logs,
             ios_probe_stop_logs,

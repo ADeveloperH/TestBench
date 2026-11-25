@@ -31,6 +31,7 @@ import { LogList } from "./features/logcat/LogList";
 import { LogFilterToolbar, LogSearchInput, SavedFilterControls } from "./features/logcat/LogFilterToolbar";
 import { configuredIosApps } from "./core/iosApps";
 import { useIosApplications } from "./features/ios/useIosApplications";
+import { AppleDevicesInstallGuide } from "./features/ios/AppleDevicesInstallGuide";
 import { IosWorkspaceToolbar } from "./features/ios/IosWorkspaceToolbar";
 import { normalizeIosFilterPreferences } from "./features/ios/iosFilterPreferences";
 import { LogTabs } from "./features/logcat/LogTabs";
@@ -1725,6 +1726,8 @@ export default function App() {
             </div>
           </div>
         </div>
+
+        {workspaceDevices.appleServiceNeedsInstall && <AppleDevicesInstallGuide />}
 
         {iosSelected && <><LogTabs tabs={iosTabs.tabs} activeTabId={iosTabs.active.id} onSelect={iosTabs.select} onCreateLog={iosTabs.create} canCreateLog={iosTabs.tabs.length < 10} onClose={iosTabs.close} onRename={iosTabs.rename}
           onCreateTest={() => { if (canStartIosTest && iosCapture.status.sessionId) iosTabs.createTest(iosApplications.bundleId, iosCapture.status.sessionId, iosTestBoundary(), IOS_PILOT_APP_NAME); }}

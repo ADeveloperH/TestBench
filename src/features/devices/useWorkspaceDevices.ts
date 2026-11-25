@@ -9,6 +9,7 @@ export function useWorkspaceDevices() {
   const [iosDevices, setIosDevices] = useState<IosDevice[]>([]);
   const [selectedIosKey, setSelectedIosKey] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [appleServiceNeedsInstall, setAppleServiceNeedsInstall] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const inFlight = useRef(false);
   const mounted = useRef(false);
@@ -23,13 +24,23 @@ export function useWorkspaceDevices() {
     setRefreshing(true);
     const startedRevision = revision.current;
     try {
-      const devices = await invoke<IosDevice[]>("ios_probe_list_devices");
-      if (mounted.current && startedRevision === revision.current) { setIosDevices(devices); setError(""); }
-    } catch (cause) {
-      if (mounted.current && startedRevision === revision.current) {
-        setIosDevices([]);
-        setError(cause && typeof cause === "object" && "message" in cause ? String(cause.message) : String(cause));
-      }
+      await Promise.all([
+        invoke<boolean>("ios_apple_service_needs_install").then(
+          (missing) => { if (mounted.current) setAppleServiceNeedsInstall(missing === true); },
+          () => { if (mounted.current) setAppleServiceNeedsInstall(false); },
+        ),
+        invoke<IosDevice[]>("ios_probe_list_devices").then(
+          (devices) => {
+            if (mounted.current && startedRevision === revision.current) { setIosDevices(devices); setError(""); }
+          },
+          (cause) => {
+            if (mounted.current && startedRevision === revision.current) {
+              setIosDevices([]);
+              setError(cause && typeof cause === "object" && "message" in cause ? String(cause.message) : String(cause));
+            }
+          },
+        ),
+      ]);
     } finally {
       inFlight.current = false;
       if (mounted.current) setRefreshing(false);
@@ -40,5 +51,5 @@ export function useWorkspaceDevices() {
     void refreshIos();
     return () => { mounted.current = false; };
   }, [refreshIos]);
-  return { devices: iosDevices.map(iosDevice), selectedIosKey, setSelectedIosKey, error, refreshing, refreshIos, markIosUnavailable };
+  return { devices: iosDevices.map(iosDevice), selectedIosKey, setSelectedIosKey, error, appleServiceNeedsInstall, refreshing, refreshIos, markIosUnavailable };
 }

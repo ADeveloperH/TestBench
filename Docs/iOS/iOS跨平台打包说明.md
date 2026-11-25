@@ -55,7 +55,7 @@ node scripts/prepare-ios-sidecar.mjs --platform win32 --arch x64 --archive /path
 
 IOS2-300 负责准备脚本和资产验证。IOS2-310 实现 CI/安装包门禁，IOS2-320 提供随包许可和一致性检查；Windows 原生执行、Intel runner 和远程 CI 仍待验收。内部安装包真机端到端留给 IOS2-330。不得把本地 ZIP 解包成功写成双平台安装包已通过。
 
-Windows USB 设备连接仍依赖 Apple 官方 USB 驱动和 Apple Mobile Device Service；TestBench 不分发 Apple 驱动，驱动缺失应由设备诊断明确提示。
+Windows USB 设备连接仍依赖 Apple 官方 USB 驱动和 Apple Mobile Device Service；TestBench 不分发 Apple 驱动，驱动缺失应由设备诊断明确提示。 正式工作区首次打开及点击「刷新」时检查服务。若 Windows 确认服务未安装，在设备工具栏下方提示，并提供「打开 Microsoft Store」按钮。引导直接说明在商店安装「Apple 设备」、通过 USB 连接并解锁 iPhone、按提示信任电脑，以及返回 TestBench 点「刷新」；检测到服务已安装后提示消失。服务已安装但未运行时不显示安装引导。
 
 ## 本轮验证记录
 
