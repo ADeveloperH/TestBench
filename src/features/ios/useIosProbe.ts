@@ -1,3 +1,4 @@
+import type { IosCaptureScope } from "./iosTypes";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MAX_LOG_ENTRIES, LOG_TRIM_CHUNK } from "../../core/logRetention";
 import { invoke } from "@tauri-apps/api/core";
@@ -37,7 +38,7 @@ export function useIosProbe(onDeviceUnavailable?: (deviceKey: string) => void) {
   const [doctor, setDoctor] = useState<IosDoctorReport | null>(null);
   const [selectedDevice, setSelectedDevice] = useState("");
   const [processFilter, setProcessFilter] = useState("");
-  const [scope, setScope] = useState<{ processFilter: string; exactProcess: boolean } | null>(null);
+  const [scope, setScope] = useState<IosCaptureScope | null>(null);
   const [status, setStatus] = useState<IosProbeStatus>(EMPTY_STATUS);
   const [records, setRecords] = useState<IosLogRecord[]>([]);
   const [busy, setBusy] = useState(false);
@@ -115,10 +116,10 @@ export function useIosProbe(onDeviceUnavailable?: (deviceKey: string) => void) {
     }
   }, [refreshStatus]);
 
-  const start = useCallback(async (target?: { processFilter: string; exactProcess: boolean }) => {
+  const start = useCallback(async (target?: IosCaptureScope) => {
     if (!selectedDevice) return;
     const op = ++operation.current;
-    const nextScope = { processFilter: (target?.processFilter ?? processFilter).trim(), exactProcess: target?.exactProcess ?? false };
+    const nextScope = { processFilter: (target?.processFilter ?? processFilter).trim(), exactProcess: target?.exactProcess ?? false, bundleId: target?.bundleId, allApplications: target?.allApplications };
     setBusy(true);
     setError("");
     try {

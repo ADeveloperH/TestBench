@@ -14,16 +14,16 @@ export const IOS_BUSINESS_CASE_COUNT = definitions.length;
 
 export const IOS_DEFAULT_BUSINESS_CASE_COUNT = definitions.filter(definition => definition.rules.some(rule => rule.ordinary)).length;
 
-export function iosBusinessCases(bundleId: string): TestCase[] {
+export function iosBusinessCases(bundleId: string, includeCandidates = IOS_BUSINESS_CANDIDATES_ENABLED): TestCase[] {
   return definitions.map(({ rules, ...definition }) => {
     const ordinaryRules = rules.flatMap(({ ordinary, ...rule }) => ordinary ? [ordinary === true ? rule : { ...rule, ...ordinary }] : []);
     const fullRules = rules.map(({ ordinary: _ordinary, ...rule }) => rule);
-    const useOrdinaryRules = !IOS_BUSINESS_CANDIDATES_ENABLED && ordinaryRules.length > 0;
+    const useOrdinaryRules = !includeCandidates && ordinaryRules.length > 0;
     return {
       ...definition,
       description: useOrdinaryRules ? "当前仅监测已验证分支，具体条件见下方规则。" : `待集中业务验收。${definition.description}`,
       scope: { global: false, apps: [bundleId] },
-      enabled: IOS_BUSINESS_CANDIDATES_ENABLED || useOrdinaryRules,
+      enabled: includeCandidates || useOrdinaryRules,
       rules: useOrdinaryRules ? ordinaryRules : fullRules,
     };
   });

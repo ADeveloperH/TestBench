@@ -107,3 +107,81 @@ test('真实根部Hook同时消费后台测试Tab，普通视图/设置页没有
  value=h.render(tabs,[...rows,record(3,completed)]);value=h.render(tabs,[...rows,record(3,completed)]);
  assert.equal(value.forTab(tabs[0]).results[0].ruleHits[0].totalCount,1);
 });
+
+test("新游戏继承通用规则，Fruit 专属信号与跨会话原文隔离", () => {
+  const bundleId = "com.example.othergame";
+  const target = { bundleId, processFilter: "OtherGame", exactProcess: true };
+  const nextStatus = status({ sessionId: "other-session" });
+  assert.equal(m.canStartIosPilot(bundleId, "OtherGame", target, nextStatus, "ios:one", false), true);
+  assert.equal(m.canStartIosPilot(m.IOS_PILOT_BUNDLE, "OtherGame", target, nextStatus, "ios:one", false), false);
+  const runtime = m.createIosPilotRuntime(tab("other", { testBundleId: bundleId,
+    testRun: { sessionId: "other-session", afterSequence: 0, key: "other", process: "OtherGame" } }), "ios:one");
+  const violation = "UnityException: get_name can only be called from the main thread";
+  m.advanceIosPilot(runtime, [
+    record(1, violation),
+    record(1, completed, { process: "OtherGame", sessionId: "other-session" }),
+    record(2, violation, { process: "FruitQuest", sessionId: "other-session" }),
+    record(3, violation, { process: "OtherGame", sessionId: "other-session" }),
+  ], nextStatus);
+  const results = m.iosPilotResults(runtime);
+  assert.equal(results.length, 31);
+  assert.ok(results.every(r => r.testCase.scope.global && r.testCase.enabled));
+  assert.ok(!results.some(r => r.testCase.id.startsWith("ios_pilot_fruit_") || r.testCase.id === "ios_ie_runtime_fail"));
+  const violationResult = results.find(r => r.testCase.id === "ios_unity_main_thread_violation");
+  assert.equal(violationResult.ruleHits[0].totalCount, 1);
+  assert.equal(violationResult.ruleHits[0].entries[0].record.process, "OtherGame");
+  assert.deepEqual(m.iosCasesForApp("com.sweet.carescape.puzzle"), m.iosCasesForApp(bundleId));
+});
+
+test("全部应用会话按进程分流日志和用例，并暂停 .ips", () => {
+  const sweet = "com.sweet.carescape.puzzle";
+  const scope = { processFilter: "", exactProcess: false, allApplications: new Map([
+    [m.IOS_PILOT_BUNDLE, "FruitQuest"], [sweet, "SweetCarEscape"],
+  ]) };
+  assert.equal(m.canStartIosPilot(sweet, "SweetCarEscape", scope, status(), "ios:one", false), true);
+  assert.equal(m.canStartIosPilot(sweet, "FruitQuest", scope, status(), "ios:one", false), false);
+  assert.equal(m.canStartIosPilot(sweet, "SweetCarEscape", { ...scope, allApplications: undefined }, status(), "ios:one", false), false);
+  const fruitTab = tab("fruit", { testRun: { ...tab().testRun, process: "FruitQuest", allApplications: true, startedAt: 0 } });
+  const sweetTab = tab("sweet", { testBundleId: sweet,
+    testRun: { ...tab().testRun, process: "SweetCarEscape", allApplications: true } });
+  const rows = [
+    record(1, completed, { process: "SweetCarEscape" }),
+    record(2, completed),
+    record(3, "UnityException: get_name can only be called from the main thread", { process: "SweetCarEscape" }),
+    record(4, progress, { process: "FruitQuestHelper" }),
+  ];
+  const fruitRun = m.createIosPilotRuntime(fruitTab, "ios:one");
+  const sweetRun = m.createIosPilotRuntime(sweetTab, "ios:one");
+  m.advanceIosPilot(fruitRun, rows, status());
+  m.advanceIosPilot(sweetRun, rows, status());
+  assert.equal(fruitRun.incomplete, false);
+  assert.equal(sweetRun.incomplete, false);
+  assert.deepEqual(m.selectIosRecords(rows, { ...blankView, ...fruitTab }).records.map(row => row.sequence), [2]);
+  assert.deepEqual(m.selectIosRecords(rows, { ...blankView, ...sweetTab }).records.map(row => row.sequence), [1, 3]);
+  const fruitResults = m.iosPilotResults(fruitRun);
+  assert.equal(fruitResults.find(r => r.testCase.id === "ios_pilot_fruit_level_complete").status, "pass");
+  assert.equal(fruitResults.find(r => r.testCase.id === "ios_pilot_fruit_progress").status, "pending");
+  assert.equal(fruitResults.find(r => r.testCase.id === "ios_no_crash").status, "disabled");
+  assert.equal(m.advanceIosCrashReports(fruitRun, [{ bundleId: m.IOS_PILOT_BUNDLE, process: "FruitQuest", capturedAt: 1, pid: 42, incidentId: "crash" }], status()), false);
+  const sweetResults = m.iosPilotResults(sweetRun);
+  assert.equal(sweetResults.find(r => r.testCase.id === "ios_unity_main_thread_violation").status, "fail");
+  assert.equal(sweetResults.find(r => r.testCase.id === "ios_no_crash").status, "disabled");
+  assert.ok(!sweetResults.some(r => r.testCase.id.startsWith("ios_pilot_fruit_")));
+});
+
+test("SweetCarEscape 单应用会话只接收自身 .ips，忽略旧轮次和其他游戏报告", () => {
+  const testBundleId = "com.sweet.carescape.puzzle";
+  const single = tab("sweet", { testBundleId, testRun: {
+    ...tab().testRun, startedAt: 10, process: "SweetCarEscape",
+  } });
+  const runtime = m.createIosPilotRuntime(single, "ios:one");
+  const report = { bundleId: testBundleId, process: "SweetCarEscape", capturedAt: 11, pid: 42, incidentId: "sweet-crash" };
+  const outcome = () => m.iosPilotResults(runtime).find(r => r.testCase.id === "ios_no_crash");
+  assert.equal(outcome().status, "pending");
+  assert.equal(m.advanceIosCrashReports(runtime, [{ ...report, bundleId: m.IOS_PILOT_BUNDLE },
+    { ...report, process: "FruitQuest" }, { ...report, capturedAt: 9 }], status()), false);
+  assert.equal(m.advanceIosCrashReports(runtime, [report], status({ sessionId: "old" })), false);
+  assert.equal(m.advanceIosCrashReports(runtime, [report, report], status()), true);
+  assert.equal(outcome().status, "fail");
+  assert.equal(outcome().ruleHits[0].totalCount, 1);
+});

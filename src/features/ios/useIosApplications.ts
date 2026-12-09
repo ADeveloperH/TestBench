@@ -21,6 +21,20 @@ export function resolveIosApplication(apps: IosApplication[], bundleId: string) 
   }
   return { executable: app.executable, error: "" };
 }
+export function resolveIosTestProcesses(inventory: IosApplication[]): ReadonlyMap<string, string> {
+  const targets = new Map<string, string>();
+  for (const app of inventory) {
+    const { executable } = resolveIosApplication(inventory, app.bundleId);
+    if (executable) targets.set(app.bundleId, executable);
+  }
+  return targets;
+}
+
+/** 测试页沿用显式的全部应用模式；单应用模式以当前测试目标启采。 */
+export function iosCaptureBundleForTab(selectedBundle: string, testBundle: string | undefined): string {
+  return selectedBundle ? testBundle || selectedBundle : "";
+}
+
 export function useIosApplications(deviceKey: string | null, enabled: boolean, locked: boolean, catalog: readonly IosConfiguredApp[] = BUILTIN_IOS_APPS) {
   const [selections, setSelections] = useState(loadIosAppSelections);
   const [state, setState] = useState<{ key: string | null; apps: IosApplication[]; loading: boolean; error: string }>({ key: null, apps: [], loading: false, error: "" });
@@ -45,12 +59,14 @@ export function useIosApplications(deviceKey: string | null, enabled: boolean, l
   const confirmed = state.key === deviceKey && !state.loading && !state.error;
   const apps = catalog.map((app) => ({ ...app, executable: inventory.find((item) => item.bundleId === app.bundleId)?.executable ?? null, installed: confirmed ? inventory.some((item) => item.bundleId === app.bundleId) : null }));
   const bundleId = deviceKey ? selections[deviceKey] ?? "" : "";
-  const target = bundleId && !catalog.some((app) => app.bundleId === bundleId)
+  const resolveTarget = (targetBundle: string) => targetBundle && !catalog.some((app) => app.bundleId === targetBundle)
     ? { executable: null, error: "所选应用不在配置清单中，请在设置→应用中添加或重新选择" }
-    : resolveIosApplication(inventory, bundleId);
+    : resolveIosApplication(inventory, targetBundle);
+  const target = resolveTarget(bundleId);
   const loading = state.key === deviceKey && state.loading;
   const error = state.key === deviceKey ? state.error : "";
-  return { apps, bundleId, loading, error, target,
+  return { apps, bundleId, loading, error, target, resolveTarget,
+    testProcesses: () => resolveIosTestProcesses(confirmed ? inventory : []),
     canStart: !!deviceKey && (!bundleId || (!loading && !error && target.executable !== null)),
     refresh,
     select: (bundleId: string) => { if (deviceKey && !locked) setSelections((current) => ({ ...current, [deviceKey]: bundleId })); },

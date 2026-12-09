@@ -441,16 +441,6 @@ impl IosLogController {
         bundle_id: &str,
         process: &str,
     ) -> Result<Vec<IosCrashReport>, ProbeError> {
-        if !matches!(
-            (bundle_id, process),
-            ("com.lucky.fruit.quest.master", "FruitQuest")
-                | ("com.testbench.iosbusinessfixture", "TestBenchIOSBusinessFixture")
-        ) {
-            return Err(ProbeError::new(
-                ProbeErrorKind::InvalidArguments,
-                "未知的 iOS 崩溃监测目标",
-            ));
-        }
         let (udid, started_at) = {
             let state = self.state.lock().unwrap();
             if state.session_id.as_deref() != Some(session_id)
@@ -473,16 +463,29 @@ impl IosLogController {
         let Ok(mut watch) = self.crash_watch.try_lock() else {
             return Ok(Vec::new());
         };
+        let tool = runtime.resolve_tool()?;
         if watch.as_ref().is_none_or(|current| current.session_id != session_id) {
-            *watch = Some(crash::CrashWatch::new(session_id.to_owned()));
+            let apps = ios_core::list_applications(&tool, &udid)?;
+            let mut matching_apps = apps.iter().filter(|app| {
+                app.executable
+                    .as_deref()
+                    .is_some_and(|name| name.eq_ignore_ascii_case(process))
+            });
+            if !matches!(matching_apps.next(), Some(app) if app.bundle_id == bundle_id)
+                || matching_apps.next().is_some()
+            {
+                return Err(ProbeError::new(
+                    ProbeErrorKind::InvalidArguments,
+                    "无法确认 iOS 崩溃监测目标的 Bundle ID 与唯一进程",
+                ));
+            }
+            *watch = Some(crash::CrashWatch::new(session_id.to_owned(), bundle_id.to_owned()));
         }
-        let reports = watch.as_mut().unwrap().scan(
-            &runtime.resolve_tool()?,
-            &udid,
-            bundle_id,
-            process,
-            started_at,
-        )?;
+        let watch = watch.as_mut().unwrap();
+        if watch.bundle_id != bundle_id {
+            return Ok(Vec::new());
+        }
+        let reports = watch.scan(&tool, &udid, bundle_id, process, started_at)?;
         let state = self.state.lock().unwrap();
         if state.session_id.as_deref() != Some(session_id)
             || !matches!(state.state, LogSessionState::Running)
@@ -951,6 +954,46 @@ mod tests {
         );
         controller.state.lock().unwrap().state = super::LogSessionState::Error;
         assert!(scan("current").unwrap().is_empty());
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn crash_scan_validates_new_bundle_and_rejects_duplicate_process_mapping() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let root = tempfile::tempdir().expect("tempdir");
+        let tool = bundled_binary(root.path());
+        std::fs::create_dir_all(tool.parent().unwrap()).unwrap();
+        let inventory = root.path().join("apps.json");
+        std::fs::write(
+            &tool,
+            format!(
+                "#!/bin/sh\nif [ \"$1\" = apps ]; then cat '{}'; else printf '%s\\n' '{{\"files\":[],\"length\":0}}'; fi\n",
+                inventory.display()
+            ),
+        )
+        .unwrap();
+        std::fs::set_permissions(&tool, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let runtime = IosRuntime {
+            resource_dir: Some(root.path().to_owned()),
+            development: false,
+        };
+        let controller = IosLogController::default();
+        {
+            let mut state = controller.state.lock().unwrap();
+            state.session_id = Some("current".into());
+            state.device_key = Some("ios:fixture".into());
+            state.state = super::LogSessionState::Running;
+            state.exact_process = Some("SweetCarEscape".into());
+        }
+        let scan = |bundle| controller.scan_crashes(&runtime, "current", bundle, "SweetCarEscape");
+        std::fs::write(&inventory, r#"[{"CFBundleIdentifier":"com.example.sweet","CFBundleExecutable":"SweetCarEscape"},{"CFBundleIdentifier":"com.example.other","CFBundleExecutable":"sweetcarescape"}]"#).unwrap();
+        assert_eq!(scan("com.example.sweet").unwrap_err().kind, ProbeErrorKind::InvalidArguments);
+        std::fs::write(&inventory, r#"[{"CFBundleIdentifier":"com.example.sweet","CFBundleExecutable":"SweetCarEscape"}]"#).unwrap();
+        assert_eq!(scan("com.example.other").unwrap_err().kind, ProbeErrorKind::InvalidArguments);
+        assert!(scan("com.example.sweet").unwrap().is_empty());
+        assert_eq!(controller.crash_watch.lock().unwrap().as_ref().unwrap().bundle_id, "com.example.sweet");
+        assert!(scan("com.example.other").unwrap().is_empty());
     }
 
     #[test]

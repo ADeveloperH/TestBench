@@ -7,41 +7,50 @@ import { hasValidIosMaxToponEvidence, IOS_ADJUST_REVENUE_CASE_ID, IOS_MAX_TOPON_
 import { hasZeroIosRequestEcpm, IOS_REQUEST_ECPM_CASE_ID } from "./iosRequestEcpm";
 import { acceptsIosBusinessSource, mayHaveIosBusinessSource } from "./iosBusinessSources";
 import { IOS_CRASH_CASE_ID, IOS_CRASH_EVIDENCE, type IosCrashReport } from "./iosCrashCase";
-import { IOS_PILOT_BUNDLE, IOS_PILOT_CASES, IOS_PILOT_PROCESS } from "./iosPilotCases";
-import type { IosLogRecord, IosProbeStatus } from "./iosTypes";
+import { iosCasesForApp, IOS_PILOT_BUNDLE, IOS_PILOT_CASES, IOS_PILOT_PROCESS } from "./iosPilotCases";
+import type { IosCaptureScope, IosLogRecord, IosProbeStatus } from "./iosTypes";
 import type { IosWorkspaceTab } from "./useIosWorkspaceTabs";
 
 export interface IosPilotEvidence extends TestLogEntry { record: IosLogRecord; deviceKey: string; sessionId: string }
 export interface IosPilotRuntime {
   key: string; deviceKey: string; sessionId: string; lastSequence: number;
+  process: string; bundleId: string; allApplications: boolean; cases: ReturnType<typeof iosCasesForApp>;
   states: Record<string, CaseState>; incomplete: boolean; limitedContent: boolean; interrupted: boolean;
   ended: boolean; absenceSuspended: boolean; lastClockAt: number | null;
   crashSince: number; crashIncidents: Set<string>;
 }
 const crashCase = IOS_PILOT_CASES.find(tc => tc.id === IOS_CRASH_CASE_ID);
 export const iosCrashMonitoringEnabled = crashCase?.enabled === true;
-export function canStartIosPilot(bundleId: string, executable: string | null, scope: { processFilter: string; exactProcess: boolean } | null,
+export function canStartIosPilot(bundleId: string, executable: string | null, scope: IosCaptureScope | null,
   status: IosProbeStatus, deviceKey: string | null, busy: boolean) {
-  return !busy && !!deviceKey && status.deviceKey === deviceKey && status.state === "running" && !!status.sessionId
-    && bundleId === IOS_PILOT_BUNDLE && executable === IOS_PILOT_PROCESS
-    && scope?.exactProcess === true && scope.processFilter === IOS_PILOT_PROCESS;
+  if (busy || !deviceKey || status.deviceKey !== deviceKey || status.state !== "running" || !status.sessionId
+    || !scope || !executable || !iosCasesForApp(bundleId).some(tc => tc.enabled !== false)) return false;
+  if (scope.allApplications && !scope.processFilter) return scope.allApplications.get(bundleId) === executable;
+  return scope.exactProcess && scope.processFilter === executable
+    && (scope.bundleId ? scope.bundleId === bundleId : bundleId === IOS_PILOT_BUNDLE && executable === IOS_PILOT_PROCESS);
 }
 export function createIosPilotRuntime(tab: IosWorkspaceTab, deviceKey: string): IosPilotRuntime | null {
-  if (tab.kind !== "test" || tab.testBundleId !== IOS_PILOT_BUNDLE || !tab.testRun) return null;
+  if (tab.kind !== "test" || !tab.testBundleId || !tab.testRun) return null;
+  const process = tab.testRun.process ?? (tab.testBundleId === IOS_PILOT_BUNDLE ? IOS_PILOT_PROCESS : "");
+  if (!process) return null;
+  const cases = iosCasesForApp(tab.testBundleId).map(tc => tab.testRun?.allApplications && tc.id === IOS_CRASH_CASE_ID
+    ? { ...tc, enabled: false, description: "Apple .ips 崩溃监测仅在单应用精确采集时运行。" }
+    : tc);
   return { key: `${deviceKey}:${tab.id}:${tab.testRun.key}`, deviceKey, sessionId: tab.testRun.sessionId,
-    lastSequence: tab.testRun.afterSequence, states: Object.fromEntries(IOS_PILOT_CASES.map(tc => [tc.id, initCaseState(tc)])),
+    process, bundleId: tab.testBundleId, cases, allApplications: !!tab.testRun.allApplications,
+    lastSequence: tab.testRun.afterSequence, states: Object.fromEntries(cases.map(tc => [tc.id, initCaseState(tc)])),
     incomplete: false, limitedContent: false, interrupted: false,
     ended: false, absenceSuspended: false, lastClockAt: null,
     crashSince: tab.testRun.startedAt ?? Number.POSITIVE_INFINITY, crashIncidents: new Set() };
 }
 
 export function advanceIosCrashReports(runtime: IosPilotRuntime, reports: IosCrashReport[], status: IosProbeStatus): boolean {
-  if (!crashCase?.enabled || status.state !== "running" || runtime.ended
+  if (!crashCase?.enabled || runtime.allApplications || status.state !== "running" || runtime.ended
     || status.deviceKey !== runtime.deviceKey || status.sessionId !== runtime.sessionId) return false;
 
   let changed = false;
   for (const report of reports) {
-    if (report.bundleId !== IOS_PILOT_BUNDLE || report.process !== IOS_PILOT_PROCESS
+    if (report.bundleId !== runtime.bundleId || report.process !== runtime.process
       || !Number.isFinite(report.capturedAt) || report.capturedAt < runtime.crashSince
       || runtime.crashIncidents.has(report.incidentId)) continue;
     runtime.crashIncidents.add(report.incidentId);
@@ -82,7 +91,7 @@ export function tickIosPilot(runtime: IosPilotRuntime, status: IosProbeStatus, n
   if (deferAbsence || runtime.ended || runtime.absenceSuspended || runtime.incomplete || runtime.limitedContent
     || status.backendDroppedCount > 0 || !!status.storageError
     || runtime.lastSequence < status.emittedCount || status.receivedCount > status.emittedCount) return changed;
-  for (const tc of IOS_PILOT_CASES) {
+  for (const tc of runtime.cases) {
     if (tc.enabled === false) continue;
     const cs = runtime.states[tc.id] ??= initCaseState(tc);
     for (let i = 0; i < tc.rules.length; i++) {
@@ -108,9 +117,9 @@ export function advanceIosPilot(runtime: IosPilotRuntime, records: IosLogRecord[
     if (record.sessionId !== runtime.sessionId || seq == null || seq <= runtime.lastSequence) continue;
     if (seq !== runtime.lastSequence + 1) runtime.incomplete = true;
     runtime.lastSequence = seq; changed = true;
-    if (record.process !== IOS_PILOT_PROCESS || !mayHaveIosBusinessSource(record.module, record.message)) continue;
+    if (record.process.toLowerCase() !== runtime.process.toLowerCase() || !mayHaveIosBusinessSource(record.module, record.message)) continue;
     const display = getIosLogDisplay(record);
-    const cases = IOS_PILOT_CASES.filter(tc => tc.id !== IOS_CRASH_CASE_ID && tc.enabled !== false && acceptsIosBusinessSource(tc.id, record.module, display.message));
+    const cases = runtime.cases.filter(tc => tc.id !== IOS_CRASH_CASE_ID && tc.enabled !== false && acceptsIosBusinessSource(tc.id, record.module, display.message));
     if (!cases.length) continue;
     if (record.truncated || record.message.includes("<private>") || (record.encodingStatus === "suspected_mojibake" && !display.recovered)) runtime.limitedContent = true;
     const entry: IosPilotEvidence = { id: seq, date: record.timestamp.slice(0, 6), time: record.timestamp.slice(7),
@@ -130,8 +139,8 @@ export function advanceIosPilot(runtime: IosPilotRuntime, records: IosLogRecord[
   }
   return tickIosPilot(runtime, status, now, deferAbsence) || changed;
 }
-export function iosPilotResults(runtime: IosPilotRuntime | null): TestCaseResult[] {
-  return IOS_PILOT_CASES.map(tc => {
+export function iosPilotResults(runtime: IosPilotRuntime | null, bundleId = IOS_PILOT_BUNDLE): TestCaseResult[] {
+  return (runtime?.cases ?? iosCasesForApp(bundleId)).map(tc => {
     const state = runtime?.states[tc.id] ?? initCaseState(tc);
     return { testCase: tc, status: computeStatus(tc, state), ruleHits: state.rules.map(hit => ({ ...hit, entries: [...hit.entries] })) };
   });

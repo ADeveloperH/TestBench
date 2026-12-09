@@ -78,11 +78,12 @@ export interface TestCaseSidebarViewProps {
   onClose: () => void;
   closable?: boolean;
   notice?: string;
+  waiting?: boolean;
   resetDisabled?: boolean;
   resetCaseDisabled?: boolean;
 }
 
-export function TestCaseSidebarView({ results, resetAll, resetCase, scopePkg, onLocate, onLocateEvidence, onManage, onClose, closable = true, notice, resetDisabled = false, resetCaseDisabled = resetDisabled }: TestCaseSidebarViewProps) {
+export function TestCaseSidebarView({ results, resetAll, resetCase, scopePkg, onLocate, onLocateEvidence, onManage, onClose, closable = true, notice, waiting = false, resetDisabled = false, resetCaseDisabled = resetDisabled }: TestCaseSidebarViewProps) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [width, setWidth] = useState<number>(loadSidebarWidth);
   // 拖拽调整侧栏宽度（左边缘手柄，向左拖 = 加宽）。
@@ -213,7 +214,9 @@ export function TestCaseSidebarView({ results, resetAll, resetCase, scopePkg, on
             {sortedResults
               .filter((r) => groupOf(r.testCase) === g)
               .map((r) => {
-          const meta = STATUS_META[r.status];
+          const meta = waiting && r.status !== "disabled"
+            ? { ...STATUS_META.pending, label: "等待采集" }
+            : STATUS_META[r.status];
           const expanded = expandedId === r.testCase.id;
           return (
             <li key={r.testCase.id} className="tc-sidebar-item">

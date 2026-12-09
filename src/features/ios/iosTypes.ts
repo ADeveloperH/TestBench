@@ -101,3 +101,12 @@ export interface IosProbeStatus {
   backendDroppedCount: number;
   frontendDroppedCount: number;
 }
+
+
+export interface IosCaptureScope {
+  processFilter: string;
+  exactProcess: boolean;
+  bundleId?: string;
+  /** 仅正式工作区的全部应用模式设置，开采时冻结设备映射。 */
+  allApplications?: ReadonlyMap<string, string>;
+}

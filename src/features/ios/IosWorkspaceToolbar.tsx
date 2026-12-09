@@ -9,9 +9,9 @@ import { iosFilterValues, type IosFilterPreferences } from "./iosFilterPreferenc
 import type { useIosWorkspaceActions } from "./useIosWorkspaceActions";
 import type { IosViewState } from "./useIosWorkspaceTabs";
 import type { IosLogRecord } from "./iosTypes";
-import { IOS_PILOT_APP_NAME } from "./iosPilotTarget";
 
-export function IosWorkspaceToolbar({ view, onChange, records, running, preferences, updatePreferences, applications, captureScope, busy, actions, searchFavorites, onPinSearch, onUnpinSearch, protectedSearchValues, canRestartTest, onRestartTest }: {
+export function IosWorkspaceToolbar({ view, onChange, records, running, preferences, updatePreferences, applications, captureScope, busy, actions, searchFavorites, onPinSearch, onUnpinSearch, protectedSearchValues, canRestartTest, onRestartTest, testTargetName, captureName, selectedAppName, canSelectTestTarget, waitingForTestTarget }: {
+  testTargetName?: string; captureName?: string; selectedAppName?: string; canSelectTestTarget?: boolean; waitingForTestTarget?: boolean;
   canRestartTest?: boolean; onRestartTest?: () => void;
   searchFavorites: Array<{ value: string; description: string }>;
   onPinSearch: (value: string, description: string) => void; onUnpinSearch: (value: string) => void; protectedSearchValues: Set<string>;
@@ -35,7 +35,9 @@ export function IosWorkspaceToolbar({ view, onChange, records, running, preferen
   };
   if (view.kind === "test") return <LogFilterToolbar exportDisabled={!actions.canExport} paused={view.snapshot !== null} pauseDisabled={!actions.canPause}
     onPause={actions.pause} onClear={actions.clear} onExport={() => void actions.exportCurrent()}>
-    <span className="test-monitor-context">iOS 用例 · {IOS_PILOT_APP_NAME} · 仅监测已绑定的采集会话</span>
+    <span className="test-monitor-context">测试目标：{testTargetName} · {running ? `正在采集：${captureName}${waitingForTestTarget ? "（测试 Tab 等待目标日志）" : ""}` : `下一次采集：${selectedAppName}`}</span>
+    {!running && canSelectTestTarget && view.testBundleId && !applications.bundleId &&
+      <button disabled={busy} onClick={() => applications.select(view.testBundleId!)}>改为单应用采集</button>}
     <button disabled={!canRestartTest} onClick={onRestartTest}>重新开始测试</button>
     <span className="count toolbar-log-count">共 {selected.records.length} 条 · 测试日志不使用普通筛选或降噪</span>
   </LogFilterToolbar>;

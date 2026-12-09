@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url);
 const source = readFileSync(new URL("../../src/features/ios/useIosWorkspaceTabs.ts", import.meta.url), "utf8")
   .replace('from "react"', `from ${JSON.stringify(pathToFileURL(require.resolve("react")).href)}`);
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2020 } }).outputText;
-const { loadIosWorkspaces, serializeIosWorkspaces, emptyIosView } = await import(`data:text/javascript;base64,${Buffer.from(compiled).toString("base64")}`);
+const { loadIosWorkspaces, serializeIosWorkspaces, emptyIosView, bindIosTests } = await import(`data:text/javascript;base64,${Buffer.from(compiled).toString("base64")}`);
 const storage = new Map();
 globalThis.localStorage = { getItem: (key) => storage.get(key) ?? null };
 
@@ -64,4 +64,27 @@ test('iOS 测试Tab只恢复身份和应用，不恢复运行轮次、证据或�
   const loaded = loadIosWorkspaces()['ios:one'].tabs[0];
   assert.equal(loaded.kind, 'test'); assert.equal(loaded.testBundleId, tab.testBundleId);
   assert.equal(loaded.testRun, undefined); assert.equal(loaded.showBlockedLogs, undefined);
+});
+
+test("待采集的测试 Tab 只绑定对应应用，新会话从第一条开始且同会话不重复重置", () => {
+  const fruit = { ...emptyIosView(), id: "fruit", name: "Fruit Quest", kind: "test", testBundleId: "com.lucky.fruit.quest.master" };
+  const other = { ...fruit, id: "other", name: "Other Game", testBundleId: "com.example.othergame" };
+  const [fruitRun, waiting] = bindIosTests([fruit, other], new Map([[fruit.testBundleId, "FruitQuest"]]), "fruit-session");
+  assert.equal(waiting.testRun, undefined);
+  assert.equal(fruitRun.testRun.afterSequence, 0);
+  const [oldFruit, otherRun] = bindIosTests([fruitRun, waiting], new Map([[other.testBundleId, "OtherGame"]]), "other-session");
+  assert.equal(oldFruit, fruitRun);
+  assert.equal(otherRun.testRun.process, "OtherGame");
+  assert.equal(bindIosTests([otherRun], new Map([[other.testBundleId, "OtherGame"]]), "other-session")[0], otherRun);
+  const [restarted] = bindIosTests([fruitRun, otherRun], new Map([[fruit.testBundleId, "FruitQuest"]]), "fruit-reconnected");
+  assert.notEqual(restarted.testRun.key, fruitRun.testRun.key);
+});
+
+test("两个已配置应用同时绑定一条全部应用会话，无法映射的 Tab 保持等待", () => {
+  const make = (id) => ({ ...emptyIosView(), id, name: id, kind: "test", testBundleId: id });
+  const tabs = bindIosTests(["fruit", "sweet", "unknown"].map(make),
+    new Map([["fruit", "FruitQuest"], ["sweet", "SweetCarEscape"]]), "usb-shared", true);
+  assert.deepEqual(tabs.map(tab => tab.testRun?.process), ["FruitQuest", "SweetCarEscape", undefined]);
+  assert.ok(tabs.slice(0, 2).every(tab => tab.testRun.sessionId === "usb-shared" && tab.testRun.allApplications));
+  assert.notEqual(tabs[0].testRun.key, tabs[1].testRun.key);
 });

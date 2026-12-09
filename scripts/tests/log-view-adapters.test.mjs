@@ -150,11 +150,15 @@ test('iOS 配置应用独立于手机清单，旧配置兼容，导入按 Bundle
 
 
 test('iOS 配置清单内置保护与调试删除名单，不复用 Android 包名', () => {
-  const id = 'com.lucky.fruit.quest.master';
-  const custom = [{ name: 'User', bundleId: 'com.user.game' }, { name: 'Cannot override', bundleId: id }];
-  assert.deepEqual(m.configuredIosApps(custom, [id], false).map(app => app.bundleId), [id, 'com.user.game']);
-  assert.equal(m.configuredIosApps(custom, [], false)[0].name, 'Fruit Quest');
-  assert.deepEqual(m.configuredIosApps([], [id], true), []);
+  const builtins = [
+    { name: 'Lucky Fruit Quest Master', bundleId: 'com.lucky.fruit.quest.master' },
+    { name: 'Lucky Pets Blast!', bundleId: 'com.lucky.petsblast.puzzle' },
+    { name: 'Sweet Car Escape', bundleId: 'com.sweet.carescape.puzzle' },
+  ];
+  const app = { name: 'User', bundleId: 'com.user.game' };
+  const custom = [app, { name: 'Previously added Sweet', bundleId: builtins[2].bundleId }];
+  assert.deepEqual(m.configuredIosApps(custom, [builtins[0].bundleId], false), [...builtins, app]);
+  assert.deepEqual(m.configuredIosApps([], [builtins[0].bundleId], true), builtins.slice(1));
   assert.equal(m.validIosBundleId('com.user.game'), true);
   assert.equal(m.validIosBundleId('not a bundle'), false);
 });

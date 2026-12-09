@@ -15,7 +15,7 @@ import { isIosPilotEvidence, type IosPilotEvidence } from "./iosPilotMonitoring"
 import type { LogViewportScrollCommand } from "../../core/logView";
 
 export function IosLogWorkspace({ view, onChange, actions, deviceKey, sessionId, tabId, fontSize, dropped, statusText, monitoring }: {
-  monitoring?: { results: TestCaseResult[]; notice: string; canRestart: boolean; canResetCase: boolean; restart: () => void; resetCase: (id: string) => void };
+  monitoring?: { results: TestCaseResult[]; waiting: boolean; notice: string; canRestart: boolean; canResetCase: boolean; restart: () => void; resetCase: (id: string) => void };
   view: IosViewState; onChange: (patch: Partial<IosViewState>) => void; actions: ReturnType<typeof useIosWorkspaceActions>;
   deviceKey: string; sessionId: string; tabId: string; fontSize: number; dropped: number; statusText: string;
 }) {
@@ -38,7 +38,7 @@ export function IosLogWorkspace({ view, onChange, actions, deviceKey, sessionId,
   const display = selected ? getIosLogDisplay(selected) : null;
   return <LogWorkspaceFrame sidebar={monitoring && <TestCaseSidebarView results={monitoring.results} resetAll={monitoring.restart} resetCase={monitoring.resetCase}
     resetDisabled={!monitoring.canRestart} resetCaseDisabled={!monitoring.canResetCase} scopePkg={view.testBundleId ?? ""} onLocate={() => {}} onLocateEvidence={locateEvidence}
-    onClose={() => {}} closable={false} notice={monitoring.notice} />}>
+    onClose={() => {}} closable={false} waiting={monitoring.waiting} notice={monitoring.notice} />}>
     <LogViewport key={`${deviceKey}:${sessionId}`} platform="ios" columns={LOG_VIEW_COLUMNS.ios} entries={rows}
       selectedKey={selectedKey} onSelect={(key) => { setEvidence(null); onChange({ selected: key === selectedKey ? null : rows.find((row) => row.key === key)?.original ?? null }); }}
       onClearSelection={() => { setEvidence(null); onChange({ selected: null }); }} scrollCommand={scrollCommand} tabId={`${deviceKey}:${tabId}`}

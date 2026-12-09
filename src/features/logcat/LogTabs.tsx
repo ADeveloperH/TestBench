@@ -3,7 +3,7 @@ import { Icon } from "../../components/Icon";
 import type { LogTabState } from "./useLogTabs";
 
 interface Props {
-  tabs: Pick<LogTabState, "id" | "name" | "kind" | "pausedAtId">[];
+  tabs: (Pick<LogTabState, "id" | "name" | "kind" | "pausedAtId"> & { monitoringStatus?: "waiting" | "monitoring" | "ended" })[];
   activeTabId: string;
   onSelect: (id: string) => void;
   onCreateLog: () => void;
@@ -78,17 +78,20 @@ export function LogTabs(props: Props) {
       <div className="log-tabs-scroll" role="tablist">
         {props.tabs.map((tab) => {
           const active = tab.id === props.activeTabId;
+          const status = tab.monitoringStatus;
+          const statusLabel = status === "monitoring" ? "正在监控" : status === "waiting" ? "等待采集目标应用" : status === "ended" ? "监控已结束" : undefined;
+          const statusClass = status ? (status === "monitoring" ? "live" : "inactive") : tab.pausedAtId != null ? "paused" : "live";
           return (
             <div
               key={tab.id}
               className={`log-tab ${tab.kind === "test" ? "log-tab-test" : tab.kind === "automation" ? "log-tab-automation" : ""} ${active ? "active" : ""}`}
               role="tab"
               aria-selected={active}
-              title={`${tab.name}（双击或按 F2 重命名）`}
+              title={`${tab.name}${statusLabel ? ` · ${statusLabel}` : ""}（双击或按 F2 重命名）`}
               onClick={() => props.onSelect(tab.id)}
               onDoubleClick={() => startRename(tab)}
             >
-              <span className={`log-tab-status ${tab.pausedAtId != null ? "paused" : "live"}`} />
+              <span className={`log-tab-status ${statusClass}`} aria-label={statusLabel} />
               <span className="log-tab-kind" aria-hidden="true">
                 {tab.kind === "test" ? "✓" : tab.kind === "automation" ? <Icon name="automation" /> : ""}
               </span>

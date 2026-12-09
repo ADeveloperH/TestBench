@@ -43,11 +43,15 @@ export function useIosPilotMonitoring(deviceKey: string | null, tabs: IosWorkspa
     if (changed) invalidate(v => v + 1);
   }, [deviceKey, tabs, records, status, captureBusy]);
 
-  const crashSession = iosCrashMonitoringEnabled && !captureBusy && status.state === "running" && status.deviceKey === deviceKey
-    && tabs.some(tab => tab.kind === "test" && tab.testRun?.startedAt && tab.testBundleId === IOS_PILOT_BUNDLE
-      && tab.testRun.sessionId === status.sessionId) ? status.sessionId : null;
+  const crashTab = iosCrashMonitoringEnabled && !captureBusy && status.state === "running" && status.deviceKey === deviceKey
+    ? tabs.find(tab => tab.kind === "test" && tab.testBundleId && tab.testRun?.startedAt
+      && !tab.testRun.allApplications && tab.testRun.sessionId === status.sessionId)
+    : undefined;
+  const crashBundle = crashTab?.testBundleId;
+  const crashProcess = crashTab?.testRun?.process ?? (crashBundle === IOS_PILOT_BUNDLE ? IOS_PILOT_PROCESS : undefined);
+  const crashSession = crashTab?.testRun?.sessionId;
   useEffect(() => {
-    if (!crashSession || !deviceKey || !isTauri()) return;
+    if (!crashSession || !crashBundle || !crashProcess || !deviceKey || !isTauri()) return;
     let disposed = false;
     let inFlight = false;
     const poll = async () => {
@@ -55,7 +59,7 @@ export function useIosPilotMonitoring(deviceKey: string | null, tabs: IosWorkspa
       inFlight = true;
       try {
         const reports = await invoke<IosCrashReport[]>("ios_probe_crash_reports", {
-          sessionId: crashSession, bundleId: IOS_PILOT_BUNDLE, process: IOS_PILOT_PROCESS,
+          sessionId: crashSession, bundleId: crashBundle, process: crashProcess,
         });
         const context = latest.current;
         if (disposed || context.deviceKey !== deviceKey || context.captureBusy) return;
@@ -72,13 +76,13 @@ export function useIosPilotMonitoring(deviceKey: string | null, tabs: IosWorkspa
     void poll();
     const timer = setInterval(() => void poll(), 5000);
     return () => { disposed = true; clearInterval(timer); };
-  }, [crashSession, deviceKey]);
+  }, [crashSession, crashBundle, crashProcess, deviceKey]);
 
   const runtimeFor = (tab: IosWorkspaceTab) => deviceKey && tab.testRun ? runtimes.current.get(`${deviceKey}:${tab.id}:${tab.testRun.key}`) ?? null : null;
   return {
-    forTab: (tab: IosWorkspaceTab) => { const runtime = runtimeFor(tab); return { runtime, results: iosPilotResults(runtime) }; },
+    forTab: (tab: IosWorkspaceTab) => { const runtime = runtimeFor(tab); return { runtime, results: iosPilotResults(runtime, tab.testBundleId ?? "") }; },
     resetCase: (tab: IosWorkspaceTab, id: string) => {
-      const runtime = runtimeFor(tab); const tc = IOS_PILOT_CASES.find(tc => tc.id === id);
+      const runtime = runtimeFor(tab); const tc = runtime?.cases.find(tc => tc.id === id);
       if (runtime && tc) {
         runtime.states[id] = initCaseState(tc);
         if (id === IOS_CRASH_CASE_ID) runtime.crashSince = Date.now();

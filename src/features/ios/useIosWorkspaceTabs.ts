@@ -6,7 +6,7 @@ const STORAGE_KEY = "ios-workspace-tabs-v1";
 export interface IosViewState {
   kind?: "log" | "test";
   testBundleId?: string;
-  testRun?: { sessionId: string; afterSequence: number; key: string; startedAt?: number };
+  testRun?: { sessionId: string; afterSequence: number; key: string; startedAt?: number; process?: string; allApplications?: boolean };
   showBlockedLogs?: boolean;
   find: LogFindState;
   markers: string;
@@ -67,12 +67,20 @@ export function serializeIosWorkspaces(workspaces: Record<string, Workspace>): s
   }])));
 }
 
+export function bindIosTests(tabs: IosWorkspaceTab[], targets: ReadonlyMap<string, string>, sessionId: string, allApplications = false): IosWorkspaceTab[] {
+  return tabs.map(tab => {
+    const process = tab.testBundleId ? targets.get(tab.testBundleId) : undefined;
+    if (tab.kind !== "test" || !process || tab.testRun?.sessionId === sessionId) return tab;
+    return { ...tab, testRun: { sessionId, process, afterSequence: 0, key: crypto.randomUUID(), startedAt: Date.now(), allApplications } };
+  });
+}
+
 export function useIosWorkspaceTabs(deviceKey: string | null, sessionId: string | null) {
   const [workspaces, setWorkspaces] = useState(loadIosWorkspaces);
   const [fallback] = useState(fresh);
   const workspace = deviceKey ? workspaces[deviceKey] ?? fallback : fallback;
   const sessionChanged = workspace.sessionId !== sessionId;
-  const resetRuntime = (tab: Tab): Tab => ({ ...tab, testRun: undefined, showBlockedLogs: false, snapshot: null, selected: null, clearedThrough: -1, find: { ...tab.find, currentMatch: 0 } });
+  const resetRuntime = (tab: Tab): Tab => ({ ...tab, showBlockedLogs: false, snapshot: null, selected: null, clearedThrough: -1, find: { ...tab.find, currentMatch: 0 } });
   const tabs = sessionChanged ? workspace.tabs.map(resetRuntime) : workspace.tabs;
   const active = tabs.find((tab) => tab.id === workspace.activeId) ?? tabs[0];
   const mutate = (update: (current: Workspace) => Workspace) => {
@@ -103,15 +111,19 @@ export function useIosWorkspaceTabs(deviceKey: string | null, sessionId: string 
       const tab = newTab("新日志");
       return { ...current, tabs: [...current.tabs, tab], activeId: tab.id };
     }),
-    createTest: (bundleId: string, sessionId: string, afterSequence: number, appName = "Fruit Quest") => mutate((current) => {
+    createTest: (bundleId: string, name: string, run?: { sessionId: string; afterSequence: number; process: string; allApplications?: boolean }) => mutate((current) => {
       if (current.tabs.length >= 10) return current;
-      const tab: Tab = { ...newTab(`用例 · ${appName}`), kind: "test", testBundleId: bundleId,
-        testRun: { sessionId, afterSequence, key: crypto.randomUUID(), startedAt: Date.now() } };
+      const tab: Tab = { ...newTab(name), kind: "test", testBundleId: bundleId,
+        testRun: run ? { ...run, key: crypto.randomUUID(), startedAt: Date.now() } : undefined };
       return { ...current, tabs: [...current.tabs, tab], activeId: tab.id };
     }),
-    restartTest: (id: string, sessionId: string, afterSequence: number) => mutate((current) => ({ ...current,
+    bindTests: (targets: ReadonlyMap<string, string>, sessionId: string, allApplications: boolean) => mutate((current) => ({
+      ...current,
+      tabs: bindIosTests(current.tabs, targets, sessionId, allApplications),
+    })),
+    restartTest: (id: string, sessionId: string, afterSequence: number, process: string, allApplications: boolean) => mutate((current) => ({ ...current,
       tabs: current.tabs.map((tab) => tab.id === id && tab.kind === "test" ? { ...tab, snapshot: null, selected: null, follow: true, clearedThrough: -1,
-        testRun: { sessionId, afterSequence, key: crypto.randomUUID(), startedAt: Date.now() } } : tab) })),
+        testRun: { sessionId, process, afterSequence, allApplications, key: crypto.randomUUID(), startedAt: Date.now() } } : tab) })),
     close: (id: string) => mutate((current) => {
       if (current.tabs.length <= 1) return current;
       const index = current.tabs.findIndex((tab) => tab.id === id);

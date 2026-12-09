@@ -15,3 +15,12 @@ export const IOS_PILOT_CASES: TestCase[] = [
       expr: all(cond("message", "contains", "[InLevelAdReward]"), cond("message", "regex", "进度更新[：:]\\s*(?:(?:[0-9]|[1-9][0-9])(?:\\.[0-9]+)?|100(?:\\.0+)?)%(?:\\s|$)")) }] },
   ...iosBusinessCases(IOS_PILOT_BUNDLE),
 ];
+
+// 通用列表沿用普通构建已启用的规则，内部候选继续限定试点目标。
+const generalIosCases = iosBusinessCases(IOS_PILOT_BUNDLE, false)
+  .filter(tc => tc.enabled)
+  .map(tc => ({ ...tc, scope: { global: true, apps: [] } }));
+
+export function iosCasesForApp(bundleId: string): TestCase[] {
+  return bundleId === IOS_PILOT_BUNDLE ? IOS_PILOT_CASES : bundleId ? generalIosCases : [];
+}

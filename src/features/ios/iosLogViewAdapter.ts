@@ -28,7 +28,8 @@ export function createIosMarkerFilter(value: string) {
 
 export function selectIosRecords(records: IosLogRecord[], view: IosViewState, blocking?: IosLogBlockingPreferences) {
   const source = (view.snapshot ?? records).filter((record) => (record.sequence ?? Infinity) > view.clearedThrough
-    && (view.kind !== "test" || (!!view.testRun && record.sessionId === view.testRun.sessionId && (record.sequence ?? -1) > view.testRun.afterSequence)));
+    && (view.kind !== "test" || (!!view.testRun && record.sessionId === view.testRun.sessionId && (record.sequence ?? -1) > view.testRun.afterSequence
+      && (!view.testRun.process || record.process.toLowerCase() === view.testRun.process.toLowerCase()))));
   if (view.kind === "test") return { source, records: source, error: null, blockedCount: 0 };
   const search = createLogSearch(view.search, view.regex);
   const matchesMarker = createIosMarkerFilter(view.markers ?? "");

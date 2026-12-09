@@ -241,6 +241,11 @@ body.light .log-tabs-bar {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--ok) 18%, transparent);
 }
 
+.log-tab-status.inactive {
+  background: var(--text-dim);
+  opacity: 0.65;
+}
+
 .log-tab-status.paused {
   background: #f5a623;
 }

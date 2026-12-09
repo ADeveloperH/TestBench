@@ -30,7 +30,7 @@ import { Select } from "./components/Select";
 import { LogList } from "./features/logcat/LogList";
 import { LogFilterToolbar, LogSearchInput, SavedFilterControls } from "./features/logcat/LogFilterToolbar";
 import { configuredIosApps } from "./core/iosApps";
-import { useIosApplications } from "./features/ios/useIosApplications";
+import { iosCaptureBundleForTab, useIosApplications } from "./features/ios/useIosApplications";
 import { AppleDevicesInstallGuide } from "./features/ios/AppleDevicesInstallGuide";
 import { IosWorkspaceToolbar } from "./features/ios/IosWorkspaceToolbar";
 import { normalizeIosFilterPreferences } from "./features/ios/iosFilterPreferences";
@@ -197,26 +197,65 @@ export default function App() {
   const iosApplications = useIosApplications(workspaceDevices.selectedIosKey, view === "log" && iosSelected, iosCapture.busy || iosCapture.status.state === "running",
     IOS_PILOT_IS_FIXTURE ? [{ bundleId: IOS_PILOT_BUNDLE, name: IOS_PILOT_APP_NAME }, ...iosAppCatalog.filter(app => app.bundleId !== IOS_PILOT_BUNDLE)] : iosAppCatalog);
   const iosMonitoring = useIosPilotMonitoring(workspaceDevices.selectedIosKey, iosTabs.tabs, iosCapture.records, iosCapture.status, iosCapture.busy || deviceSwitching);
-  const canStartIosTest = canStartIosPilot(iosApplications.bundleId, iosApplications.target.executable, iosCapture.scope,
-    iosCapture.status, workspaceDevices.selectedIosKey, iosCapture.busy) && iosApplications.canStart;
+  const iosTestScope = iosCapture.scope;
+  const iosTestSession = iosCapture.status.sessionId;
+  const iosTestApp = iosTestScope?.bundleId;
+  const iosAllApplications = !!iosTestScope?.allApplications;
+  const iosTestTargets = useMemo(() => iosTestScope?.allApplications
+    ?? (iosTestScope?.bundleId && iosTestScope.processFilter && iosTestScope.exactProcess
+      ? new Map([[iosTestScope.bundleId, iosTestScope.processFilter]]) : new Map<string, string>()), [iosTestScope]);
+  const canBindIosTests = iosStatusMatchesDevice && iosCapture.status.state === "running"
+    && !iosCapture.busy && !deviceSwitching;
+  const needsIosTestBinding = iosTabs.tabs.some(tab => tab.kind === "test" && tab.testBundleId
+    && iosTestTargets.has(tab.testBundleId) && tab.testRun?.sessionId !== iosTestSession);
+  useEffect(() => {
+    if (canBindIosTests && needsIosTestBinding && iosTestSession) {
+      iosTabs.bindTests(iosTestTargets, iosTestSession, iosAllApplications);
+    }
+  }, [canBindIosTests, needsIosTestBinding, iosTestTargets, iosTestSession, iosAllApplications, workspaceDevices.selectedIosKey]);
   const iosTestBoundary = () => Math.max(iosCapture.records[iosCapture.records.length - 1]?.sequence ?? 0, iosCapture.status.emittedCount);
-  const canRestartIosTest = canStartIosTest && iosTabs.active.kind === "test" && iosTabs.active.testBundleId === IOS_PILOT_BUNDLE;
+  const activeIosTestBundle = iosTabs.active.testBundleId ?? "";
+  const activeIosTestProcess = iosTestTargets.get(activeIosTestBundle);
+  const canRestartIosTest = iosTabs.active.kind === "test" && canStartIosPilot(activeIosTestBundle,
+    activeIosTestProcess ?? null, iosTestScope, iosCapture.status, workspaceDevices.selectedIosKey, iosCapture.busy || deviceSwitching);
   const restartIosTest = () => {
-    if (canRestartIosTest && iosCapture.status.sessionId) iosTabs.restartTest(iosTabs.active.id, iosCapture.status.sessionId, iosTestBoundary());
+    if (canRestartIosTest && iosTestSession && activeIosTestProcess) {
+      iosTabs.restartTest(iosTabs.active.id, iosTestSession, iosTestBoundary(), activeIosTestProcess, iosAllApplications);
+    }
   };
   const iosMonitor = iosMonitoring.forTab(iosTabs.active);
-  const iosTestNotice = !iosTabs.active.testRun ? `请先精确采集 ${IOS_PILOT_APP_NAME}，再点击重新开始测试。试点规则暂不支持编辑。`
-    : iosTabs.active.testRun.sessionId !== iosCapture.status.sessionId ? "采集会话已改变，请重新开始测试；不跨会话累计结果。"
-    : `${iosCapture.status.state === "running" ? "正在监测；切换 Tab、暂停或清空展示不影响判定。" : "本轮采集已结束；已保留命中证据，重新采集后请重新开始测试。"}试点规则暂不支持编辑。`
+  const iosTestName = iosAppCatalog.find(app => app.bundleId === iosTabs.active.testBundleId)?.name
+    ?? (iosTabs.active.testBundleId === IOS_PILOT_BUNDLE ? IOS_PILOT_APP_NAME : iosTabs.active.testBundleId);
+  const iosIsCapturing = iosStatusMatchesDevice && iosCapture.status.state === "running";
+  const iosCurrentCaptureName = iosTestApp
+    ? iosAppCatalog.find(app => app.bundleId === iosTestApp)?.name ?? (iosTestApp === IOS_PILOT_BUNDLE ? IOS_PILOT_APP_NAME : iosTestScope?.processFilter || iosTestApp)
+    : iosTestScope?.processFilter || "全部应用";
+  const nextIosCaptureBundle = iosCaptureBundleForTab(iosApplications.bundleId,
+    iosTabs.active.kind === "test" ? iosTabs.active.testBundleId : undefined);
+  const nextIosCaptureTarget = iosApplications.resolveTarget(nextIosCaptureBundle);
+  const nextIosCaptureName = iosApplications.apps.find(app => app.bundleId === nextIosCaptureBundle)?.name
+    ?? (nextIosCaptureBundle || "全部应用");
+  const canStartIosCapture = !!workspaceDevices.selectedIosKey && (!nextIosCaptureBundle
+    || (!iosApplications.loading && !iosApplications.error && nextIosCaptureTarget.executable !== null));
+  const iosTestNotice = !iosTabs.active.testRun || iosTabs.active.testRun.sessionId !== iosTestSession
+    ? iosIsCapturing
+      ? iosAllApplications
+        ? `本次「全部应用」采集未确认 ${iosTestName} 的唯一进程名。请检查安装和进程重名情况，刷新应用后重新采集。`
+        : `等待采集 ${iosTestName}。当前正在采集 ${iosCurrentCaptureName}，请先停止，再从这个 Tab 点「开始采集」。`
+      : `等待采集 ${iosTestName}。下一次采集：${nextIosCaptureName}。点顶部「开始采集」。`
+    : (iosCapture.status.state === "running" ? "正在监测；切换 Tab、暂停或清空展示不影响判定。" : "本轮采集已结束，已保留命中证据。再次采集此应用时自动开始新一轮。")
       + (iosMonitor.runtime?.incomplete ? " 采集存在丢弃、序列缺口或落盘错误，结果可能不完整。" : "")
       + (iosMonitor.runtime?.limitedContent ? " 部分业务正文隐藏、截断或无法还原，未命中不代表功能失败。" : "")
       + (IOS_BUSINESS_CANDIDATES_ENABLED && (iosMonitor.runtime?.absenceSuspended || iosMonitor.runtime?.incomplete || iosMonitor.runtime?.limitedContent) ? " 本轮缺失判定已暂停；请确认采集完整后重新开始测试。" : "")
       + (iosMonitor.runtime?.interrupted ? " 采集异常中断。" : "");
-  const iosBusinessNotice = IOS_BUSINESS_CANDIDATES_ENABLED
+  const iosBusinessNotice = iosTabs.active.testBundleId !== IOS_PILOT_BUNDLE ? "" : IOS_BUSINESS_CANDIDATES_ENABLED
     ? ` ${IOS_BUSINESS_CASE_COUNT} 项业务候选已在内部验收构建开启，${IOS_PILOT_IS_FIXTURE ? "当前仅为可控日志验证，不代表 Fruit 真实业务异常。" : "各分支待集中业务验收；未命中异常不代表通过。"}`
     : ` 已启用两项正向试点及 ${IOS_DEFAULT_BUSINESS_CASE_COUNT} 项业务用例的已验证分支，其余 ${IOS_BUSINESS_CASE_COUNT - IOS_DEFAULT_BUSINESS_CASE_COUNT} 项候选待补验。`;
   const startIosApplication = () => {
-    if (iosApplications.canStart) void iosCapture.start({ processFilter: iosApplications.target.executable ?? "", exactProcess: true });
+    if (!canStartIosCapture) return;
+    const bundleId = nextIosCaptureBundle;
+    void iosCapture.start({ processFilter: nextIosCaptureTarget.executable ?? "", exactProcess: !!bundleId, bundleId,
+      allApplications: bundleId ? undefined : iosApplications.testProcesses() });
   };
   const [bugreportProgress, setBugreportProgress] = useState<BugreportProgress | null>(null);
   const [bugreportStatus, setBugreportStatus] = useState("");
@@ -239,7 +278,7 @@ export default function App() {
     useState<TagBlockDialogState | null>(null);
   const automation = useAutomation();
   const automationViewsRef = useRef(new Map<string, { logId: string; testId: string; floor: number }>());
-  const [testCreateKind, setTestCreateKind] = useState<"test" | "automation">("test");
+  const [testCreateKind, setTestCreateKind] = useState<"test" | "automation" | "ios">("test");
   const [showTestTabCreate, setShowTestTabCreate] = useState(false);
   const [pendingCloseTabId, setPendingCloseTabId] = useState<string | null>(null);
   const [testTabPackage, setTestTabPackage] = useState("");
@@ -1272,6 +1311,18 @@ export default function App() {
     showLogTab(tab);
   };
 
+  const iosTestApps = IOS_PILOT_IS_FIXTURE
+    ? [{ bundleId: IOS_PILOT_BUNDLE, name: IOS_PILOT_APP_NAME }, ...iosAppCatalog.filter(app => app.bundleId !== IOS_PILOT_BUNDLE)]
+    : iosAppCatalog;
+  const openIosTestTabCreate = () => {
+    const app = iosTestApps.find(entry => entry.bundleId === iosApplications.bundleId) ?? iosTestApps[0];
+    if (!app) return;
+    setTestCreateKind("ios");
+    setTestTabPackage(app.bundleId);
+    setTestTabName(`用例 · ${app.name}`);
+    setShowTestTabCreate(true);
+  };
+
   const handleOpenTestTabCreate = (kind: "test" | "automation" = "test") => {
     setTestCreateKind(kind);
     const firstPackage =
@@ -1284,6 +1335,17 @@ export default function App() {
 
   const handleCreateTestTab = () => {
     if (!testTabPackage) return;
+    if (testCreateKind === "ios") {
+      const app = iosTestApps.find(entry => entry.bundleId === testTabPackage);
+      if (!app || !iosSelected || !workspaceDevices.selectedIosKey) return;
+      const process = iosTestTargets.get(app.bundleId);
+      const run = canBindIosTests && iosTestSession && process
+        ? { sessionId: iosTestSession, process, afterSequence: iosTestBoundary(), allApplications: iosAllApplications } : undefined;
+      iosTabs.createTest(app.bundleId, testTabName.trim() || `用例 · ${app.name}`, run);
+      setShowTestTabCreate(false);
+      return;
+    }
+
     if (testCreateKind === "automation") {
       if (!selectedDevice) { showToast("请先选择设备，再创建自动化Tab"); return; }
       const appName = effectiveApps.find((app) => app.package === testTabPackage)?.name;
@@ -1624,7 +1686,8 @@ export default function App() {
               <button
                 className="toolbar-icon-action primary-action"
                 onClick={iosSelected ? startIosApplication : () => start()}
-                disabled={deviceSwitching || (iosSelected ? iosCapture.busy || !iosApplications.canStart || !selectedWorkspaceDevice?.capabilities.includes("logs") : !selectedDevice)}
+                title={iosSelected ? (nextIosCaptureTarget.error || `开始采集 ${nextIosCaptureName}`) : undefined}
+                disabled={deviceSwitching || (iosSelected ? iosCapture.busy || !canStartIosCapture || !selectedWorkspaceDevice?.capabilities.includes("logs") : !selectedDevice)}
               >
                 <ToolbarIcon name="play" />
                 开始采集
@@ -1729,13 +1792,23 @@ export default function App() {
 
         {workspaceDevices.appleServiceNeedsInstall && <AppleDevicesInstallGuide />}
 
-        {iosSelected && <><LogTabs tabs={iosTabs.tabs} activeTabId={iosTabs.active.id} onSelect={iosTabs.select} onCreateLog={iosTabs.create} canCreateLog={iosTabs.tabs.length < 10} onClose={iosTabs.close} onRename={iosTabs.rename}
-          onCreateTest={() => { if (canStartIosTest && iosCapture.status.sessionId) iosTabs.createTest(iosApplications.bundleId, iosCapture.status.sessionId, iosTestBoundary(), IOS_PILOT_APP_NAME); }}
-          canCreateTest={canStartIosTest && iosTabs.tabs.length < 10} testDisabledReason={`请先选择并开始精确采集 ${IOS_PILOT_APP_NAME}；最多保留 10 个 Tab`} />
+        {iosSelected && <><LogTabs tabs={iosTabs.tabs.map(tab => ({
+          ...tab,
+          monitoringStatus: tab.kind !== "test" ? undefined
+            : !iosStatusMatchesDevice || !tab.testRun || tab.testRun.sessionId !== iosTestSession ? "waiting"
+            : iosIsCapturing ? "monitoring" : "ended",
+        }))} activeTabId={iosTabs.active.id} onSelect={iosTabs.select} onCreateLog={iosTabs.create} canCreateLog={iosTabs.tabs.length < 10} onClose={iosTabs.close} onRename={iosTabs.rename}
+          onCreateTest={openIosTestTabCreate}
+          canCreateTest={!!workspaceDevices.selectedIosKey && iosTestApps.length > 0 && iosTabs.tabs.length < 10}
+          testDisabledReason="请先选择 iOS 设备并配置应用；最多保留 10 个 Tab" />
           <IosWorkspaceToolbar key={`${selectedWorkspaceKey}:${iosTabs.active.id}`} view={iosTabs.active} onChange={iosTabs.update} records={iosCapture.records}
             running={iosStatusMatchesDevice && iosCapture.status.state === "running"} busy={iosCapture.busy}
             actions={iosActions} applications={iosApplications} captureScope={iosCapture.scope}
             canRestartTest={canRestartIosTest} onRestartTest={restartIosTest}
+            testTargetName={iosTestName} captureName={iosIsCapturing ? iosCurrentCaptureName : undefined}
+            waitingForTestTarget={iosIsCapturing && iosTabs.active.testRun?.sessionId !== iosTestSession}
+            selectedAppName={nextIosCaptureName}
+            canSelectTestTarget={!deviceSwitching && !!iosTabs.active.testBundleId && iosApplications.apps.some(app => app.bundleId === iosTabs.active.testBundleId)}
             preferences={normalizeIosFilterPreferences(prefs.prefs.iosLog)} updatePreferences={prefs.updateIosLog}
             searchFavorites={prefs.prefs.searchFavorites} onPinSearch={(value, description) => prefs.addFavorite("search", value, description)}
             onUnpinSearch={(value) => prefs.removeFavorite("search", value)} protectedSearchValues={IS_DEBUG ? NO_PROTECTED_VALUES : getBuiltinSearchValues()} />
@@ -1767,7 +1840,7 @@ export default function App() {
                   return `已选择 ${selectedCount} 个应用`;
                 })()}
                 searchable
-                searchPlaceholder="搜索应用名或包名…"
+                searchPlaceholder={testCreateKind === "ios" ? "搜索应用名或 Bundle ID…" : "搜索应用名或包名…"}
                 options={[
                   { value: "", label: "全部应用", fullLabel: "全部应用" },
                   ...logPageApps.map((app) => {
@@ -1959,7 +2032,7 @@ export default function App() {
               }}
             >
               <h3>{testCreateKind === "automation" ? "新建自动化" : "新建测试用例监控"}</h3>
-              <p>{testCreateKind === "automation" ? "选择自动化测试的应用。创建后固定绑定当前设备和应用，连接后读取可用场景。" : "选择用例需要监控的应用。此 Tab 会保留完整应用日志并锁定筛选条件，保证用例判定和问题定位使用同一份日志。"}</p>
+              <p>{testCreateKind === "automation" ? "选择自动化测试的应用。创建后固定绑定当前设备和应用，连接后读取可用场景。" : testCreateKind === "ios" ? "选择要监控的应用。对应应用开始采集后，测试将自动开始。" : "选择用例需要监控的应用。此 Tab 会保留完整应用日志并锁定筛选条件，保证用例判定和问题定位使用同一份日志。"}</p>
               {testCreateKind === "automation" && <p className="test-tab-create-note">绑定设备：{devices.find((d) => d.serial === selectedDevice)?.model ?? selectedDevice ?? "未选择设备，请先在顶部选择"}</p>}
               <label>
                 {testCreateKind === "automation" ? "自动化应用" : "监控应用"}
@@ -1969,7 +2042,7 @@ export default function App() {
                   searchable
                   searchPlaceholder="搜索应用名或包名…"
                   menuClassName="select-menu-modal"
-                  options={logPageApps.map((app) => {
+                  options={testCreateKind === "ios" ? iosTestApps.map(app => ({ value: app.bundleId, label: `${app.name}（${app.bundleId}）` })) : logPageApps.map((app) => {
                     const state = appRunState(app.package);
                     return {
                       value: app.package,
@@ -1983,6 +2056,13 @@ export default function App() {
                     };
                   })}
                   onChange={(packageName) => {
+                    if (testCreateKind === "ios") {
+                      const previous = iosTestApps.find(app => app.bundleId === testTabPackage);
+                      const next = iosTestApps.find(app => app.bundleId === packageName);
+                      setTestTabPackage(packageName);
+                      if (next && (!testTabName.trim() || testTabName === `用例 · ${previous?.name}`)) setTestTabName(`用例 · ${next.name}`);
+                      return;
+                    }
                     const previousDefault = effectiveApps.find(
                       (app) => app.package === testTabPackage,
                     );
@@ -2015,7 +2095,7 @@ export default function App() {
                 />
               </label>
               <div className="test-tab-create-note">
-                {testCreateKind === "automation" ? "自动化Tab只显示配置、步骤和结果。运行时可切换Tab查看日志和测试用例。" : "应用重启后会自动跟踪新 PID，并保留本次测试中旧 PID 的日志。清空 Tab 即开始一轮新的用例会话。"}
+                {testCreateKind === "automation" ? "自动化Tab只显示配置、步骤和结果。运行时可切换Tab查看日志和测试用例。" : testCreateKind === "ios" ? "仅监测此应用的采集会话，其他应用的日志不会参与判定。" : "应用重启后会自动跟踪新 PID，并保留本次测试中旧 PID 的日志。清空 Tab 即开始一轮新的用例会话。"}
               </div>
               <div className="save-description-actions">
                 <button onClick={() => setShowTestTabCreate(false)}>取消</button>
@@ -2024,7 +2104,7 @@ export default function App() {
                   onClick={handleCreateTestTab}
                   disabled={!testTabPackage || (testCreateKind === "automation" && !selectedDevice)}
                 >
-                  {testCreateKind === "automation" ? "创建自动化Tab" : "创建并开始用例监控"}
+                  {testCreateKind === "automation" ? "创建自动化Tab" : testCreateKind === "ios" ? "创建测试 Tab" : "创建并开始用例监控"}
                 </button>
               </div>
             </div>
@@ -2232,9 +2312,9 @@ export default function App() {
 
       {iosSelected ? <>
         <IosLogWorkspace key={selectedWorkspaceKey}
-          monitoring={iosTabs.active.kind === "test" ? { results: iosMonitor.results, notice: iosTestNotice + iosBusinessNotice, canRestart: canRestartIosTest,
+          monitoring={iosTabs.active.kind === "test" ? { results: iosMonitor.results, waiting: !iosMonitor.runtime, notice: iosTestNotice + iosBusinessNotice, canRestart: canRestartIosTest,
             canResetCase: canRestartIosTest && !!iosMonitor.runtime && iosTabs.active.testRun?.sessionId === iosCapture.status.sessionId,
-            restart: restartIosTest, resetCase: id => { if (canStartIosTest) iosMonitoring.resetCase(iosTabs.active, id); } } : undefined}
+            restart: restartIosTest, resetCase: id => { if (canRestartIosTest) iosMonitoring.resetCase(iosTabs.active, id); } } : undefined}
           deviceKey={selectedWorkspaceKey} sessionId={iosStatusMatchesDevice ? iosCapture.status.sessionId ?? "idle" : "idle"}
           view={iosTabs.active} onChange={iosTabs.update} actions={iosActions} tabId={iosTabs.active.id} fontSize={prefs.prefs.logFontSize}
           dropped={iosStatusMatchesDevice ? iosCapture.status.frontendDroppedCount : 0}

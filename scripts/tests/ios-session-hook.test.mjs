@@ -32,7 +32,7 @@ const { useWorkspaceDevices } = await import(moduleUrl(deviceSource));
 const appsSource = compile("../../src/features/ios/useIosApplications.ts")
   .replace('"react"', JSON.stringify(react)).replace('"@tauri-apps/api/core"', JSON.stringify(core))
   .replace('"../../core/iosApps"', JSON.stringify(moduleUrl(compile("../../src/core/iosApps.ts"))));
-const { useIosApplications, loadIosAppSelections, resolveIosApplication } = await import(moduleUrl(appsSource));
+const { useIosApplications, loadIosAppSelections, resolveIosApplication, resolveIosTestProcesses, iosCaptureBundleForTab } = await import(moduleUrl(appsSource));
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 const same = (a, b) => a && a.length === b.length && a.every((value, index) => Object.is(value, b[index]));
 const status = (device, session) => ({ sessionId: session, deviceKey: `ios:${device}`, state: "running", error: null, storageError: null, sessionDir: "test", receivedCount: 1, emittedCount: 1, backendDroppedCount: 0, frontendDroppedCount: 0 });
@@ -295,4 +295,25 @@ test("正式工作区在设备枚举失败时仍能显示服务安装引导，�
   h.render();
   assert.equal(h.value.appleServiceNeedsInstall, false);
   assert.equal(h.value.error, "");
+});
+
+
+test("全部应用映射拒绝大小写重名和缺少进程名的应用", () => {
+  const map = resolveIosTestProcesses([
+    { bundleId: "fruit", executable: "FruitQuest" },
+    { bundleId: "another", executable: "fruitquest" },
+    { bundleId: "sweet", executable: "SweetCarEscape" },
+    { bundleId: "unknown", executable: null },
+  ]);
+  assert.deepEqual([...map], [["sweet", "SweetCarEscape"]]);
+});
+
+
+test("iOS 测试 Tab 在单应用模式下启动自己的目标，全部应用继续共享", () => {
+  const fruit = "com.lucky.fruit.quest.master";
+  const sweet = "com.sweet.carescape.puzzle";
+  assert.equal(iosCaptureBundleForTab(fruit, sweet), sweet);
+  assert.equal(iosCaptureBundleForTab(sweet, fruit), fruit);
+  assert.equal(iosCaptureBundleForTab("", sweet), "");
+  assert.equal(iosCaptureBundleForTab(fruit, undefined), fruit);
 });

@@ -59,15 +59,17 @@ pub struct IosCrashReport {
 
 pub(super) struct CrashWatch {
     pub(super) session_id: String,
+    pub(super) bundle_id: String,
     files: HashSet<String>,
     incidents: HashSet<String>,
     reports: Vec<IosCrashReport>,
 }
 
 impl CrashWatch {
-    pub(super) fn new(session_id: String) -> Self {
+    pub(super) fn new(session_id: String, bundle_id: String) -> Self {
         Self {
             session_id,
+            bundle_id,
             files: HashSet::new(),
             incidents: HashSet::new(),
             reports: Vec::new(),
