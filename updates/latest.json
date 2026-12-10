@@ -1,27 +1,27 @@
 {
-  "version": "1.0.11",
-  "notes": "新增已安装应用签名证书查询：在“工具 → 应用工具 → 应用诊断”中搜索并选择设备应用，读取和复制当前签名证书的 SHA-256 指纹。\n指纹统一为小写、无冒号；多个当前证书去重排序后以英文逗号连接，不包含签名轮换历史。\n读取失败显示具体原因，支持刷新应用和重新读取；适配深浅主题、窄窗口和长指纹显示。",
-  "pub_date": "2026-12-10T04:51:09.155Z",
+  "version": "1.0.12",
+  "notes": "新增 Unity 团队 Android 应用目录自动同步，远程与本地配置合并并优先保留本地名称、排序、隐藏记录和后门覆盖。\n新增独立“账号与品牌映射”配置页，按发布账号 label 自动生成后门；支持本地增删改和未匹配账号持续提醒，内置 Forever → forever 等品牌映射。\n“通用 → 刷新配置”统一同步应用目录与远程配置；启动、每 30 分钟及恢复后到期自动刷新，关联页面即时更新，失败保留已有数据并显示原因。",
+  "pub_date": "2026-12-10T09:24:33.356Z",
   "platforms": {
     "darwin-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUY3gzSWM4YmlDVkRaOGs5NWNNNk1SVDFpV1NBNitPbENjUld5T2FBVC9GYTlQQTlqMjEwRFozblMrbzdtd0tYTlVvSEtmdmdwS3Z6ZWRrYkRyZ09DL2U1bnYrQVF4Z3cwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODc3OTI2CWZpbGU6VGVzdEJlbmNoLmFwcC50YXIuZ3oKaDJLS1R2ejgxRzYyS0RUR0JaekhPeEdHb0VFRFRlU3gvRWxTM3U5R0FMWFVJZEJ1RklUaFhFOHJJVnRIMi90K3NiSFFMWVNmRDRSbWFFVFVEa2xnQ3c9PQo=",
-      "url": "https://github.com/ADeveloperH/TestBench/releases/download/v1.0.11/TestBench_arm64.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUY3gzSWM4YmlDVkl0eVQ3ZzEzMFJLa2t1UkVuOXVDek9mTkZWbU51cmI0NG1XR3FvT1NmZUNIaXFuQ1AyZzdtVi9rS2JFdS9INHBkelJLWk8zc3hnRThjNWREeDIvMVE0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODk0MjE5CWZpbGU6VGVzdEJlbmNoLmFwcC50YXIuZ3oKWWFiRVFuc1JpVHVNWXJ0ZkJOMnJjM2w0MGVNMFl2bjlQWTVyVjZkYkVQMThha3ZqZnZhNVBGcmdFTjhpdjZXak8zVCtjQU55TGZkQzhDZHRIUVc1Q3c9PQo=",
+      "url": "https://github.com/ADeveloperH/TestBench/releases/download/v1.0.12/TestBench_arm64.app.tar.gz"
     },
     "darwin-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUY3gzSWM4YmlDVktKQUVINWFlQStDZ1FQSzV3QitvdDNTQ0dMdFdpMWd0REgrWW0wSFNrajhVZ1EvNUZEcmc3VjhjcjdxUDVUMDAzTSszYldmM1Fvc3krSUw5cmp2UXdBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODc4MTI5CWZpbGU6VGVzdEJlbmNoLmFwcC50YXIuZ3oKdFJRZStaa05sZXNiQkw5aElqeVRBeXYyRDQ0ck5CTXN6TENIeE4wTkJReHQ1dnhlQ085NGpNc2tSRzhhd0RNeUNPVHFkYzZXYy83amNkNHMzWTg2QkE9PQo=",
-      "url": "https://github.com/ADeveloperH/TestBench/releases/download/v1.0.11/TestBench_x64.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUY3gzSWM4YmlDVkJkMUZUQWkyK2pqTTRKNzdUTVVrd05IbTV0S0Vpd3lPam55TmhNMCtiZGI5MUdoZFc2MGN5M1pCZ3UzRktJZFU1dFMwajdqdnR4ckd1VHpMSmlSa2dzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODk0NTg0CWZpbGU6VGVzdEJlbmNoLmFwcC50YXIuZ3oKWnNlNUpXNS92MTJMUC8zMUpoNlAxVjNTYmh1R1NjNUdwSzNuSGFkcFBmQ004OWhHYmoyZ1ZPbUpSSGtoaEhnZjg3NDQzcEZ3Wk4raGhBMXJ5T05GQUE9PQo=",
+      "url": "https://github.com/ADeveloperH/TestBench/releases/download/v1.0.12/TestBench_x64.app.tar.gz"
     },
     "windows-x86_64-nsis": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUY3gzSWM4YmlDVlBRanY3cjBuWDBHdGtHYzNwdDdRNmQ2YnU0UXkyTERTdmJtdktyYmJKZ3ZsZVJvcjFra2hkOWFmcWNTZmRIV1lNemZQcmVqdE1BYldKMjg3ZmlVREFrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODc4MDM5CWZpbGU6VGVzdEJlbmNoXzEuMC4xMV94NjQtc2V0dXAuZXhlClVlT0NHbXRzb2ZZY0FMYUVsWGhrajhwcnR0aENyTjU3aXZIbWwySEFya0ZscS9ZMDJpS1VVcVk4bGZzNmU5dXdmUDA2NFJFckFsMlplU081NXAvcURRPT0K",
-      "url": "https://github.com/ADeveloperH/TestBench/releases/download/v1.0.11/TestBench_1.0.11_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUY3gzSWM4YmlDVk53b29jbjh3dUxXZm5MeXhyUmlNdDhHQWdYeVNXWGx0SUtwTkxaMGNrMUhWUmkwWFZ0Z1IwSDJ2MVlBaTVjOWIvL3lqY2VMT0JlUEZKS1IrbjBhV0FRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODk0Mjk5CWZpbGU6VGVzdEJlbmNoXzEuMC4xMl94NjQtc2V0dXAuZXhlCjhiamREVS9LNkU0WFI0ck9aOUFhMWl1Qks5WXl6cm9MTU5tUTlQbGlieWlVbFdFTGhBdVlSeEttQkliSkRCWThSRm1SeElwRjNjeitFOTFFRjQzSkRBPT0K",
+      "url": "https://github.com/ADeveloperH/TestBench/releases/download/v1.0.12/TestBench_1.0.12_x64-setup.exe"
     },
     "windows-x86_64-msi": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUY3gzSWM4YmlDVk5vdm5TeHZTaTllNWEzUks2RGl5QUFrT0lvYjB4QjJsME5KY1JxeTA3MUZFYjM0SFlVSEhnUVBUY3E4YzVMSXhGVmV6S1QxVGMrcTRSamI4QUNpR2dnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODc4MDM4CWZpbGU6VGVzdEJlbmNoXzEuMC4xMV94NjRfZW4tVVMubXNpClFXc0ljUjQxa3FIaHh2ZVpaenlEV0x3Q0xLSmo2dVJoNTRzWU5EL0VPTmVnWFcwd0VaS1d0aHAzb0RWaHRrd1FmQzZTOUUxcHgrMm45UnpvakpjaEJBPT0K",
-      "url": "https://github.com/ADeveloperH/TestBench/releases/download/v1.0.11/TestBench_1.0.11_x64_en-US.msi"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUY3gzSWM4YmlDVkM0ZlNwc2xnVnRlOG1XRFhHRlFKYWpuamw0SVBkdEFHSUtXZVB2SEJFWjhySUQ0c0dqdlFHa1p3Z0ZHVTU3T0lMMVpqalZqSDBYWmpjUUw2U1pKTEF3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODk0Mjk5CWZpbGU6VGVzdEJlbmNoXzEuMC4xMl94NjRfZW4tVVMubXNpCjBTL3ZNRUVTRXQxOHIvM1I4a0ZOMFdQMXJpSEdCMllJOGVRY0ZSZjR1c3Uzdlg3MWFYUHJjOHRuUVBVRzRYcnFhbVJwbW9RdlNYaFRVN1ZVaWxnVUJ3PT0K",
+      "url": "https://github.com/ADeveloperH/TestBench/releases/download/v1.0.12/TestBench_1.0.12_x64_en-US.msi"
     },
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUY3gzSWM4YmlDVlBRanY3cjBuWDBHdGtHYzNwdDdRNmQ2YnU0UXkyTERTdmJtdktyYmJKZ3ZsZVJvcjFra2hkOWFmcWNTZmRIV1lNemZQcmVqdE1BYldKMjg3ZmlVREFrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODc4MDM5CWZpbGU6VGVzdEJlbmNoXzEuMC4xMV94NjQtc2V0dXAuZXhlClVlT0NHbXRzb2ZZY0FMYUVsWGhrajhwcnR0aENyTjU3aXZIbWwySEFya0ZscS9ZMDJpS1VVcVk4bGZzNmU5dXdmUDA2NFJFckFsMlplU081NXAvcURRPT0K",
-      "url": "https://github.com/ADeveloperH/TestBench/releases/download/v1.0.11/TestBench_1.0.11_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUY3gzSWM4YmlDVk53b29jbjh3dUxXZm5MeXhyUmlNdDhHQWdYeVNXWGx0SUtwTkxaMGNrMUhWUmkwWFZ0Z1IwSDJ2MVlBaTVjOWIvL3lqY2VMT0JlUEZKS1IrbjBhV0FRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODk0Mjk5CWZpbGU6VGVzdEJlbmNoXzEuMC4xMl94NjQtc2V0dXAuZXhlCjhiamREVS9LNkU0WFI0ck9aOUFhMWl1Qks5WXl6cm9MTU5tUTlQbGlieWlVbFdFTGhBdVlSeEttQkliSkRCWThSRm1SeElwRjNjeitFOTFFRjQzSkRBPT0K",
+      "url": "https://github.com/ADeveloperH/TestBench/releases/download/v1.0.12/TestBench_1.0.12_x64-setup.exe"
     }
   }
 }
