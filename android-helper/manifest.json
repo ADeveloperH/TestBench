@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "minApi": 23,
+  "platform": "android-36.1",
+  "buildTools": "37.0.0",
+  "sourceSha256": "7df3e0fc7c9ce4b8cb3a03fff4f2b875aaa262da8941f18d7514b612a4013939",
+  "dexSha256": "ac304b040aac27b92ef59f99eede12484852eca022fb0224452e076710a9f6a8"
+}

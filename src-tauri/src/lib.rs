@@ -27,6 +27,7 @@ use adb::{
     BugreportProgress, BugreportResult, Device, DeviceInfo, InstalledPackageSource, LogcatProcess,
     PairingInfo, ScrcpyRecord,
 };
+use adb::app_signature::{AppSignature, InstalledSignatureApps, SignatureController};
 use audio_export::{AudioExportController, AudioExportResult};
 use log_store::LogSessionWriter;
 
@@ -296,6 +297,26 @@ async fn resolve_pids(device: Option<String>, package: String) -> Result<Vec<Str
 async fn app_runtime_status(device: Option<String>) -> Result<AppRuntimeStatus, String> {
     log::debug!("收到前端命令 app_runtime_status：device={:?}", device);
     run_blocking(move || adb_list_app_runtime_status(device.as_deref())).await
+}
+
+#[tauri::command]
+async fn signature_installed_apps(
+    state: State<'_, SignatureController>,
+    device: String,
+) -> Result<InstalledSignatureApps, String> {
+    let controller = state.inner().clone();
+    run_blocking(move || controller.list_apps(&device)).await
+}
+
+#[tauri::command]
+async fn app_signature_sha256(
+    state: State<'_, SignatureController>,
+    device: String,
+    package: String,
+    user_id: u32,
+) -> Result<AppSignature, String> {
+    let controller = state.inner().clone();
+    run_blocking(move || controller.read(&device, &package, user_id)).await
 }
 
 /// Preflight for Unity audio export: discover the complete installed APK set
@@ -753,6 +774,12 @@ async fn cleanup_for_update(
     .await
     .map_err(|e| e.to_string())?;
     log::info!("收到前端命令 cleanup_for_update：停止子进程以准备更新");
+    let signature = app.state::<SignatureController>().inner().clone();
+    run_blocking(move || {
+        signature.stop();
+        Ok(())
+    })
+    .await?;
 
     // 1. 停止 logcat（adb）
     logcat_state.generation.fetch_add(1, Ordering::SeqCst);
@@ -1072,6 +1099,7 @@ fn quit_app(app: &tauri::AppHandle) {
 
 /// 优雅停止录屏（SIGINT 收尾 mp4）与 logcat 后退出应用。
 fn stop_all_and_exit(app: &tauri::AppHandle) {
+    app.state::<SignatureController>().stop();
     app.state::<automation::AutomationController>().shutdown();
     let state = app.state::<RecordingState>();
     if let Some(mut session) = state.session.lock().unwrap().take() {
@@ -1159,6 +1187,7 @@ pub fn run() {
         .manage(AudioExportState {
             controller: AudioExportController::default(),
         })
+        .manage(SignatureController::default())
         .setup(|app| {
             let resource_dir = app.path().resource_dir().ok();
             adb::init_binary_paths(resource_dir);
@@ -1200,6 +1229,8 @@ pub fn run() {
             mdns_connect_address,
             resolve_pids,
             app_runtime_status,
+            signature_installed_apps,
+            app_signature_sha256,
             inspect_audio_export_source,
             audio_export_available,
             export_unity_audio,

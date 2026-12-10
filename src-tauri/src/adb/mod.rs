@@ -1,6 +1,7 @@
 //! ADB / scrcpy 操作封装：二进制路径初始化、共享 helper 与子模块重导出。
 
 mod apps;
+pub mod app_signature;
 mod audio_export;
 mod bugreport;
 mod devices;

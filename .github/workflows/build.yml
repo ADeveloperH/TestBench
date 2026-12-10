@@ -23,8 +23,24 @@ env:
   TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
 
 jobs:
+  signature-helper:
+    name: 校验签名证书 helper
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: 校验预编译 DEX 与证书选择规则
+        run: node --test scripts/tests/app-signature-helper.test.mjs
+
   build-windows:
     name: Windows 安装包
+    needs: signature-helper
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -83,6 +99,7 @@ jobs:
 
   build-macos:
     name: macOS 安装包（${{ matrix.arch }}）
+    needs: signature-helper
     strategy:
       fail-fast: false
       matrix:

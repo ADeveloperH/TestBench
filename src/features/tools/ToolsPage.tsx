@@ -3,6 +3,7 @@ import { ask } from "@tauri-apps/plugin-dialog";
 import type { AppInfo } from "../../core/apps";
 import type { DeviceInfo } from "../../core/types";
 import { Select } from "../../components/Select";
+import { SignatureInspector } from "./SignatureInspector";
 
 /** 应用运行状态（与日志页一致）：running 运行中 / installed 已安装未运行 / missing 未安装 / unknown 未知。 */
 export type AppRunState = "running" | "installed" | "missing" | "unknown";
@@ -46,6 +47,7 @@ export interface AudioExportResult {
 }
 
 interface Props {
+  deviceId: string | null;
   apps: AppInfo[];
   installedPackages: string[];
   hasDevice: boolean;
@@ -327,19 +329,22 @@ export function ToolsPage(props: Props) {
                     <button disabled={!appReady || busy} onClick={() => run(() => props.onRestartApp(pkg))}>重启应用</button>
                   </div>
                 </article>
-                <article className="tool-card">
-                  <div><h3>应用诊断</h3><p>查看定时任务和运行性能信息。</p></div>
-                  <div className="tool-card-actions">
-                    <button disabled={!appReady || busy} onClick={() => runOutput(() => props.onAppAlarm(pkg), "应用 Alarm")}>查看 Alarm</button>
-                    <button disabled={!appReady || busy} onClick={() => runOutput(() => props.onAppPerformance(pkg), "性能信息")}>性能信息</button>
-                  </div>
-                </article>
                 <article className="tool-card tool-card-danger">
                   <div><h3>数据与安装</h3><p>这些操作会改变设备上的应用数据或安装状态。</p></div>
                   <div className="tool-card-actions">
                     <button className="danger" disabled={!appReady || busy} onClick={doClear}>清除数据</button>
                     <button className="danger" disabled={!appReady || busy} onClick={doUninstall}>卸载应用</button>
                   </div>
+                </article>
+                <article className="tool-card tool-card-wide">
+                  <div className="signature-diagnostics-heading">
+                    <div><h3>应用诊断</h3><p>查看定时任务、运行性能和签名证书信息。</p></div>
+                    <div className="tool-card-actions">
+                      <button disabled={!appReady || busy} onClick={() => runOutput(() => props.onAppAlarm(pkg), "应用 Alarm")}>查看 Alarm</button>
+                      <button disabled={!appReady || busy} onClick={() => runOutput(() => props.onAppPerformance(pkg), "性能信息")}>性能信息</button>
+                    </div>
+                  </div>
+                  <SignatureInspector key={props.deviceId ?? "no-device"} device={props.deviceId} apps={props.apps} />
                 </article>
               </div>
             </section>

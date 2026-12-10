@@ -1536,6 +1536,7 @@ export default function App() {
     return (
       <>
         <ToolsPage
+          deviceId={selectedDevice || null}
           apps={logPageApps}
           installedPackages={appRuntime?.installed ?? []}
           hasDevice={!!selectedDevice}
