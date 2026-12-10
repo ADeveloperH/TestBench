@@ -13,10 +13,11 @@ const source = join(folder, "src/com/testbench/signature/Main.java");
 const dex = join(folder, "app-signature.dex");
 const manifest = join(folder, "manifest.json");
 const sha = (file) => createHash("sha256").update(readFileSync(file)).digest("hex");
+const sourceSha = () => createHash("sha256").update(readFileSync(source, "utf8").replace(/\r\n/g, "\n")).digest("hex");
 
 if (process.argv.includes("--check")) {
   const recorded = JSON.parse(readFileSync(manifest, "utf8"));
-  if (recorded.sourceSha256 !== sha(source) || recorded.dexSha256 !== sha(dex)
+  if (recorded.sourceSha256 !== sourceSha() || recorded.dexSha256 !== sha(dex)
     || !readFileSync(dex).subarray(0, 8).equals(Buffer.from("dex\n035\0"))) {
     throw new Error("签名 helper 已过期或损坏，请执行 node scripts/build-app-signature-helper.mjs 重新生成");
   }
@@ -44,7 +45,7 @@ try {
   const d8 = join(sdk, "build-tools", buildTools, "lib", "d8.jar");
   run(join(javaBin, "java"), ["-cp", d8, "com.android.tools.r8.D8", "--release", "--min-api", "23", "--lib", androidJar, "--output", join(temp, "dex"), join(temp, "classes/com/testbench/signature/Main.class")]);
   writeFileSync(dex, readFileSync(join(temp, "dex/classes.dex")));
-  writeFileSync(manifest, JSON.stringify({ schemaVersion: 1, minApi: 23, platform, buildTools, sourceSha256: sha(source), dexSha256: sha(dex) }, null, 2) + "\n");
+  writeFileSync(manifest, JSON.stringify({ schemaVersion: 1, minApi: 23, platform, buildTools, sourceSha256: sourceSha(), dexSha256: sha(dex) }, null, 2) + "\n");
   console.log("已重新生成签名 helper 与校验清单");
 } finally {
   rmSync(temp, { recursive: true, force: true });

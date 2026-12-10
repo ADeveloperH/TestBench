@@ -1,0 +1,3 @@
+# Keep the embedded DEX byte-for-byte intact on every checkout.
+android-helper/*.dex binary
+android-helper/src/**/*.java text eol=lf

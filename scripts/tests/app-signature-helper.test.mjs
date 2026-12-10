@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { cpSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -14,6 +14,31 @@ function run(command, args) {
 
 test("发布用 DEX 与 helper 源码校验清单一致", () => {
   run(process.execPath, ["scripts/build-app-signature-helper.mjs", "--check"]);
+});
+
+test("CRLF checkout 不误报，源码内容变化和 DEX 损坏仍阻断构建", () => {
+  const temp = mkdtempSync(join(tmpdir(), "testbench-signature-crlf-"));
+  try {
+    mkdirSync(join(temp, "scripts"));
+    cpSync(join(root, "android-helper"), join(temp, "android-helper"), { recursive: true });
+    const checker = join(temp, "scripts/build-app-signature-helper.mjs");
+    cpSync(join(root, "scripts/build-app-signature-helper.mjs"), checker);
+    const source = join(temp, "android-helper/src/com/testbench/signature/Main.java");
+    const crlf = readFileSync(source, "utf8").replace(/\r?\n/g, "\r\n");
+    writeFileSync(source, crlf);
+    const check = () => spawnSync(process.execPath, [checker, "--check"], { encoding: "utf8", timeout: 10000 });
+    assert.equal(check().status, 0, "Windows 换行不应使源码校验失败");
+    writeFileSync(source, crlf + "// changed source\r\n");
+    assert.notEqual(check().status, 0, "真实源码变更必须失败");
+    writeFileSync(source, crlf);
+    const dex = join(temp, "android-helper/app-signature.dex");
+    const bytes = readFileSync(dex);
+    bytes[bytes.length - 1] ^= 1;
+    writeFileSync(dex, bytes);
+    assert.notEqual(check().status, 0, "DEX 字节损坏必须失败");
+  } finally {
+    rmSync(temp, { force: true, recursive: true });
+  }
 });
 
 test("真实 Java helper 仅选择当前证书，兼容旧版，并严格校验所有证书", () => {
@@ -61,7 +86,7 @@ test("真实 Java helper 仅选择当前证书，兼容旧版，并严格校验�
           fails(() -> Main.fingerprints(new Signature[]{old,null}));
           fails(() -> Main.fingerprints(new Signature[]{old,new Signature(new byte[]{})}));
           fails(() -> Main.fingerprints(new Signature[]{new Signature(null)}));
-          System.out.println("单证书、多证书、轮换历史排除、旧系统分支及失败处理通过");
+          System.out.println("SIGNATURE_HELPER_TESTS_PASSED");
         }
       }`,
   };
@@ -75,7 +100,7 @@ test("真实 Java helper 仅选择当前证书，兼容旧版，并严格校验�
     }
     const javaBin = process.env.JAVA_HOME ? join(process.env.JAVA_HOME, "bin") : "";
     run(join(javaBin, "javac"), ["-encoding", "UTF-8", "--release", "8", "-d", temp, ...paths, join(root, "android-helper/src/com/testbench/signature/Main.java")]);
-    assert.match(run(join(javaBin, "java"), ["-cp", temp, "com.testbench.signature.MainTest"]), /失败处理通过/);
+    assert.match(run(join(javaBin, "java"), ["-cp", temp, "com.testbench.signature.MainTest"]), /SIGNATURE_HELPER_TESTS_PASSED/);
   } finally {
     rmSync(temp, { force: true, recursive: true });
   }
