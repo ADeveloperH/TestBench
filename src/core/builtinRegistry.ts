@@ -13,6 +13,7 @@ import type { SavedFilter } from "../features/filters/useSavedFilters";
 import type { TestCase } from "../features/testcases/engine";
 import type { TagBlockRule } from "./tagBlockRules";
 import { BUILTIN_APPS } from "./apps";
+import { DEFAULT_ACCOUNT_BRAND_MAPPINGS, type AccountBrandMapping } from "./accountBrands";
 import {
   BUILTIN_FILTERS,
   BUILTIN_SEARCH_FAVORITES,
@@ -23,6 +24,7 @@ import { BUILTIN_TEST_CASES } from "../features/testcases/engine";
 
 /** 完整的内置配置集合（各 section 可被远程配置整体覆盖）。 */
 export interface BuiltinSet {
+  accountBrandMappings: AccountBrandMapping[];
   apps: AppInfo[];
   searchFavorites: Favorite[];
   tagFavorites: Favorite[];
@@ -37,6 +39,7 @@ const listeners = new Set<() => void>();
 /** 代码内置配置（远程配置不可用时的兜底，合并时的基准）。 */
 export function getCodeBuiltins(): BuiltinSet {
   return {
+    accountBrandMappings: DEFAULT_ACCOUNT_BRAND_MAPPINGS,
     apps: BUILTIN_APPS,
     searchFavorites: BUILTIN_SEARCH_FAVORITES,
     tagFavorites: BUILTIN_TAG_FAVORITES,
@@ -79,6 +82,8 @@ function notify(): void {
 // —— 便捷访问器（每次调用基于当前生效配置重新计算，数据量小无性能问题） ——
 
 export const getBuiltinApps = (): AppInfo[] => getBuiltins().apps;
+export const getBuiltinAccountBrandMappings = (): AccountBrandMapping[] =>
+  getBuiltins().accountBrandMappings ?? DEFAULT_ACCOUNT_BRAND_MAPPINGS;
 export const getBuiltinSearchFavorites = (): Favorite[] =>
   getBuiltins().searchFavorites;
 export const getBuiltinTagFavorites = (): Favorite[] => getBuiltins().tagFavorites;

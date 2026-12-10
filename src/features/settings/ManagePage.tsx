@@ -12,7 +12,6 @@ import {
   applyRemoteConfigDirect,
   buildRemoteConfigFromState,
   REMOTE_CONFIG_EDIT_URL,
-  refreshRemoteConfig,
   validateRemoteConfig,
 } from "../../core/remoteConfig";
 import { IS_DEBUG } from "../../core/debug";
@@ -24,6 +23,9 @@ import { FilterManager } from "../filters/FilterManager";
 import { TestCaseManager } from "../testcases/TestCaseManager";
 import { TagBlockManager } from "./TagBlockManager";
 import { LogStorageSettings } from "./LogStorageSettings";
+import { AccountBrandManager } from "./AccountBrandManager";
+import type { AccountBrandMapping } from "../../core/accountBrands";
+import type { AppCatalogState } from "../appCatalog/useAppCatalog";
 import type {
   EffectiveTagBlockRule,
   TagBlockMatch,
@@ -32,6 +34,7 @@ import type {
 export type ManageTab =
   | "general"
   | "apps"
+  | "account-brands"
   | "search"
   | "tags"
   | "tag-blocking"
@@ -56,6 +59,9 @@ const HELP_DOCUMENTS = [
 ] as const;
 
 interface Props {
+  appCatalog: AppCatalogState;
+  onSaveAccountBrand: (mapping: AccountBrandMapping, previousKey?: string) => void;
+  onRemoveAccountBrand: (key: string) => void;
   prefs: Prefs;
   effectiveApps: AppInfo[];
   testCaseStore: TestCasesStore;
@@ -136,9 +142,8 @@ export function ManagePage(props: Props) {
   };
 
   const doRefreshConfig = async () => {
-    setConfigMsg("正在刷新远程配置…");
-    const status = await refreshRemoteConfig(true);
-    setConfigMsg(`内置配置：${status.detail}`);
+    setConfigMsg("");
+    await props.appCatalog.refresh();
   };
 
   const doOpenHelpDocument = async (title: string, url: string) => {
@@ -152,6 +157,7 @@ export function ManagePage(props: Props) {
 
   const doGenerateRemoteJson = () => {
     const cfg = buildRemoteConfigFromState({
+      accountBrandMappings: props.appCatalog.mappings.map(({ source: _source, ...mapping }) => mapping),
       apps: props.effectiveApps.map((app) => {
         const override = props.prefs.backdoorOverrides[app.package];
         return override ? { ...app, backdoor: override } : app;
@@ -176,7 +182,7 @@ export function ManagePage(props: Props) {
       const data: unknown = JSON.parse(remoteJson);
       const cfg = validateRemoteConfig(data);
       setPublishMsg(
-        `校验通过（schemaVersion ${cfg.schemaVersion}：应用 ${cfg.apps?.length ?? 0} 个、搜索常用 ${cfg.searchFavorites?.length ?? 0} 条、Tag 常用 ${cfg.tagFavorites?.length ?? 0} 条、Tag 屏蔽 ${cfg.tagBlockRules?.length ?? 0} 条、过滤器 ${cfg.filters?.length ?? 0} 个、测试用例 ${cfg.testCases?.length ?? 0} 条）`,
+        `校验通过（schemaVersion ${cfg.schemaVersion}：应用 ${cfg.apps?.length ?? 0} 个、账号品牌映射 ${cfg.accountBrandMappings?.length ?? 0} 条、搜索常用 ${cfg.searchFavorites?.length ?? 0} 条、Tag 常用 ${cfg.tagFavorites?.length ?? 0} 条、Tag 屏蔽 ${cfg.tagBlockRules?.length ?? 0} 条、过滤器 ${cfg.filters?.length ?? 0} 个、测试用例 ${cfg.testCases?.length ?? 0} 条）`,
       );
     } catch (e) {
       setPublishMsg(`校验失败：${String(e)}`);
@@ -260,6 +266,7 @@ export function ManagePage(props: Props) {
     props.prefs.addedApps.some((a) => a.package === pkg);
 
   const backdoorOf = (pkg: string) =>
+    props.appCatalog.backdoorErrors[pkg] ? "" :
     props.prefs.backdoorOverrides[pkg] ??
     props.effectiveApps.find((app) => app.package === pkg)?.backdoor ??
     DEFAULT_BACKDOOR;
@@ -310,6 +317,10 @@ export function ManagePage(props: Props) {
             <button className={tab === "apps" ? "active" : ""} onClick={() => setTab("apps")}>
               <span>应用</span>
               <small>{props.effectiveApps.length} 个应用</small>
+            </button>
+            <button className={tab === "account-brands" ? "active" : ""} onClick={() => setTab("account-brands")}>
+              <span>账号与品牌映射</span>
+              <small>{props.appCatalog.issues.length ? `${props.appCatalog.issues.length} 项待配置` : `${props.appCatalog.mappings.length} 条映射`}</small>
             </button>
             <button className={tab === "search" ? "active" : ""} onClick={() => setTab("search")}>
               <span>常用搜索</span>
@@ -386,11 +397,11 @@ export function ManagePage(props: Props) {
             </article>
             <article className="settings-card">
               <div>
-                <h3>内置配置</h3>
-                <p>从远程配置源重新获取最新的内置应用和规则。</p>
+                <h3>远程配置与应用目录</h3>
+                <p>同步 Unity Android 应用、账号品牌映射与现有内置规则。本地配置优先保留。</p>
               </div>
               <div className="settings-card-actions">
-                <button onClick={doRefreshConfig}>刷新配置</button>
+                <button disabled={props.appCatalog.sync.syncing} onClick={doRefreshConfig}>{props.appCatalog.sync.syncing ? "正在刷新…" : "刷新配置"}</button>
               </div>
             </article>
             <article className="settings-card">
@@ -412,13 +423,19 @@ export function ManagePage(props: Props) {
               </div>
             </article>
           </div>
+          <div className="catalog-sync-status" aria-live="polite">
+            <p>{props.appCatalog.sync.message}</p>
+            <p>应用目录：{props.appCatalog.sync.lastCatalogAt ? new Date(props.appCatalog.sync.lastCatalogAt).toLocaleString() : "尚未成功同步"} · 远程配置：{props.appCatalog.sync.lastConfigAt ? new Date(props.appCatalog.sync.lastConfigAt).toLocaleString() : "尚未成功同步"}</p>
+            {props.appCatalog.sync.warnings.map((warning) => <p className="brand-mapping-error" key={warning}>{warning}</p>)}
+          </div>
           {configMsg && <div className="settings-inline-status">{configMsg}</div>}
           <LogStorageSettings />
         </section>
       )}
       {tab === "apps" && (
         <section className="manage-section">
-          <h2>应用清单（内置 + 手动）</h2>
+          <h2>应用清单（内置 + 目录同步 + 手动）</h2>
+          <p className="catalog-app-hint">Unity Android 应用自动同步；主动更新请到“通用 → 刷新配置”。</p>
           <div className="manage-add">
             <input
               placeholder="应用名"
@@ -467,6 +484,7 @@ export function ManagePage(props: Props) {
                     {isAdded(a.package) && (
                       <span className="manage-badge">手动</span>
                     )}
+                    {props.appCatalog.catalogPackages.has(a.package) && <span className="manage-badge">目录同步</span>}
                   </span>
                   <div className="manage-app-sub">
                     {editingBackdoor === a.package ? (
@@ -484,8 +502,8 @@ export function ManagePage(props: Props) {
                       />
                     ) : (
                       <>
-                        <span className="manage-desc" title={backdoor}>
-                          后门：{backdoor}
+                        <span className="manage-desc" title={backdoor || props.appCatalog.backdoorErrors[a.package]}>
+                          后门：{backdoor || "待配置账号品牌映射"}
                         </span>
                         <button
                           className="manage-move"
@@ -551,6 +569,8 @@ export function ManagePage(props: Props) {
           </ul>
         </section>
       )}
+
+      {tab === "account-brands" && <AccountBrandManager mappings={props.appCatalog.mappings} issues={props.appCatalog.issues} onSave={props.onSaveAccountBrand} onRemove={props.onRemoveAccountBrand} />}
 
       {tab === "search" && (
         <ListSection

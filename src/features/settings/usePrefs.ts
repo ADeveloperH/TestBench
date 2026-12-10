@@ -10,6 +10,7 @@ import {
   subscribeBuiltins,
 } from "../../core/builtinRegistry";
 import { IS_DEBUG } from "../../core/debug";
+import { accountBrandKey, readLocalBrandMappings, readHiddenBrandKeys, type AccountBrandMapping } from "../../core/accountBrands";
 import type {
   EffectiveTagBlockRule,
   TagBlockMatch,
@@ -24,6 +25,8 @@ export interface Favorite {
 }
 
 export interface Prefs {
+  accountBrandMappings: AccountBrandMapping[];
+  removedAccountBrandKeys: string[];
   searchFavorites: Favorite[];
   searchHistory: string[];
   tagFavorites: Favorite[];
@@ -67,6 +70,8 @@ function clampFontSize(v: unknown): number {
 }
 
 const DEFAULTS: Prefs = {
+  accountBrandMappings: [],
+  removedAccountBrandKeys: [],
   searchFavorites: [],
   searchHistory: [],
   tagFavorites: [],
@@ -244,6 +249,8 @@ function load(): Prefs {
     if (raw) {
       const d = JSON.parse(raw) as Partial<Prefs>;
       Object.assign(base, d);
+      base.accountBrandMappings = readLocalBrandMappings(d.accountBrandMappings);
+      base.removedAccountBrandKeys = readHiddenBrandKeys(d.removedAccountBrandKeys);
       delete (base as Prefs & { tagBlockOrder?: unknown }).tagBlockOrder;
       base.searchFavorites = normalizeFavorites(d.searchFavorites);
       base.tagFavorites = normalizeFavorites(d.tagFavorites);
@@ -450,6 +457,29 @@ export function usePrefs() {
     });
   }, []);
 
+  const saveAccountBrand = useCallback((mapping: AccountBrandMapping, previousKey?: string) => {
+    const key = accountBrandKey(mapping.teamId, mapping.accountLabel);
+    setPrefs((p) => ({
+      ...p,
+      accountBrandMappings: [...p.accountBrandMappings.filter((m) => {
+        const existing = accountBrandKey(m.teamId, m.accountLabel);
+        return existing !== key && existing !== previousKey;
+      }), mapping],
+      removedAccountBrandKeys: [...new Set([
+        ...p.removedAccountBrandKeys.filter((hidden) => hidden !== key),
+        ...(previousKey && previousKey !== key ? [previousKey] : []),
+      ])],
+    }));
+  }, []);
+
+  const removeAccountBrand = useCallback((key: string) => {
+    setPrefs((p) => ({
+      ...p,
+      accountBrandMappings: p.accountBrandMappings.filter((m) => accountBrandKey(m.teamId, m.accountLabel) !== key),
+      removedAccountBrandKeys: [...new Set([...p.removedAccountBrandKeys, key])],
+    }));
+  }, []);
+
   const setTagBlockingEnabled = useCallback((enabled: boolean) => {
     setPrefs((p) => ({ ...p, tagBlockingEnabled: enabled }));
   }, []);
@@ -552,6 +582,8 @@ export function usePrefs() {
 
   return {
     prefs,
+    saveAccountBrand,
+    removeAccountBrand,
     tagBlockRules,
     addHistory,
     removeHistory,

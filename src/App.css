@@ -3193,6 +3193,44 @@ body.light .tools-page {
 }
 
 /* —— 设置页：更新提示条 / 发布配置页 —— */
+.account-brand-section { min-width: 0; }
+.brand-mapping-warning { margin: 16px 0; padding: 14px; border: 1px solid var(--border); border-left: 3px solid var(--warn, #d7a34c); border-radius: 6px; background: var(--bg-input); }
+.brand-mapping-warning h3 { margin: 0 0 8px; font-size: 14px; }
+.brand-mapping-warning > p { margin: 0 0 12px; font-size: 12px; color: var(--text-dim); line-height: 1.6; }
+.brand-mapping-warning ul { list-style: none; padding: 0; margin: 0; }
+.brand-mapping-warning li + li { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.brand-warning-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; font-size: 12px; }
+.brand-warning-heading strong { color: var(--text); overflow-wrap: anywhere; }
+.brand-warning-heading > span { flex: 1; color: var(--text-dim); min-width: 160px; line-height: 1.5; overflow-wrap: anywhere; }
+.brand-warning-apps { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; font-size: 12px; color: var(--text-dim); overflow-wrap: anywhere; }
+.brand-mapping-form { padding: 14px 0; margin: 14px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.brand-form-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 12px; }
+.brand-form-heading h3 { margin: 0; font-size: 14px; }
+.brand-form-heading > span { color: var(--text-dim); font-size: 12px; }
+.brand-form-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 12px; align-items: end; }
+.brand-form-fields label { display: flex; flex-direction: column; gap: 6px; min-width: 0; font-size: 12px; color: var(--text-dim); }
+.brand-form-fields input { box-sizing: border-box; min-width: 0; width: 100%; }
+.brand-form-actions, .brand-row-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.brand-backdoor-preview { margin: 12px 0 0; font-size: 12px; color: var(--text-dim); overflow-wrap: anywhere; line-height: 1.6; }
+.brand-backdoor-preview code, .brand-mapping-backdoor { font-family: var(--mono); }
+.brand-mapping-error { color: var(--danger); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.brand-mapping-notice, .catalog-app-hint { color: var(--text-dim); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.brand-mapping-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; padding: 14px 12px; box-sizing: border-box; border-bottom: 1px solid var(--border); min-width: 0; }
+.brand-mapping-identity { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
+.brand-mapping-identity small { color: var(--text-dim); }
+.brand-mapping-backdoor { grid-column: 1 / -1; color: var(--text-dim); font-size: 12px; overflow-wrap: anywhere; line-height: 1.6; }
+.brand-delete-dialog { width: min(520px, calc(100vw - 32px)); max-width: none; box-sizing: border-box; }
+.brand-delete-dialog p { line-height: 1.7; white-space: normal; overflow-wrap: anywhere; }
+.catalog-sync-status { margin-top: 14px; padding: 10px 12px; border-left: 3px solid var(--accent); background: var(--bg-input); font-size: 12px; line-height: 1.6; }
+.catalog-sync-status p { margin: 3px 0; overflow-wrap: anywhere; }
+body.light .brand-mapping-warning, body.light .catalog-sync-status { background: var(--bg-input); }
+@media (max-width: 850px) {
+  .brand-form-fields { grid-template-columns: minmax(0, 1fr); }
+  .brand-row-actions { align-content: start; }
+  .brand-mapping-row { grid-template-columns: minmax(0, 1fr); }
+  .brand-mapping-backdoor { grid-column: 1; }
+}
+
 .manage-update-banner {
   padding: 8px 14px;
   border-bottom: 1px solid var(--border, #333);

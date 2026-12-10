@@ -1,6 +1,17 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-10-25T14:35:15.323Z",
+  "updatedAt": "2026-12-10T09:06:13.783Z",
+  "accountBrandMappings": [
+    { "teamId": 1, "accountLabel": "lucky", "brand": "foundation" },
+    { "teamId": 1, "accountLabel": "fortuna", "brand": "foundation" },
+    { "teamId": 1, "accountLabel": "Pop", "brand": "sinoauto" },
+    { "teamId": 1, "accountLabel": "FunTech", "brand": "funtech" },
+    { "teamId": 1, "accountLabel": "Joy", "brand": "uinjoy" },
+    { "teamId": 1, "accountLabel": "mnnj", "brand": "mnnjventures" },
+    { "teamId": 1, "accountLabel": "watermelon", "brand": "funny" },
+    { "teamId": 1, "accountLabel": "VelVet", "brand": "velvet" },
+    { "teamId": 1, "accountLabel": "Forever", "brand": "forever" }
+  ],
   "apps": [
     {
       "name": "Lucky Tile Match",

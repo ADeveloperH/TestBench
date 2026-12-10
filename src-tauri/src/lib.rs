@@ -1,4 +1,5 @@
 mod adb;
+mod app_catalog;
 mod audio_export;
 mod automation;
 mod log_store;
@@ -1203,6 +1204,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            app_catalog::fetch_team_app_catalog,
             log_storage::log_storage_status,
             log_storage::log_storage_preview,
             log_storage::log_storage_confirm,

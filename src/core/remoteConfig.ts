@@ -18,8 +18,10 @@ import {
   type BuiltinSet,
 } from "./builtinRegistry";
 import { IS_DEBUG } from "./debug";
+import { parseAccountBrandMappings, type AccountBrandMapping } from "./accountBrands";
 
 export interface RemoteConfig {
+  accountBrandMappings?: AccountBrandMapping[];
   schemaVersion: number;
   updatedAt?: string;
   apps?: AppInfo[];
@@ -185,6 +187,7 @@ export function validateRemoteConfig(data: unknown): RemoteConfig {
   }
   return {
     schemaVersion: d.schemaVersion,
+    accountBrandMappings: d.accountBrandMappings === undefined ? undefined : parseAccountBrandMappings(d.accountBrandMappings),
     updatedAt: typeof d.updatedAt === "string" ? d.updatedAt : undefined,
     apps: checkArray(d.apps, "apps", isAppInfo) as AppInfo[] | undefined,
     searchFavorites: checkArray(
@@ -239,6 +242,18 @@ function writeCache(cfg: RemoteConfig): void {
   }
 }
 
+/** Hydrate saved definitions immediately; network refresh is owned by sync. */
+export function hydrateRemoteConfigCache(): void {
+  const cache = readCache();
+  if (cache) {
+    applyBuiltins(mergeRemote(getCodeBuiltins(), cache.data));
+    lastStatus = { source: "cache", updatedAt: cache.data.updatedAt, detail: "已加载缓存配置，等待后台同步" };
+  } else if (IS_DEBUG) {
+    applyBuiltins(mergeRemote(getCodeBuiltins(), validateRemoteConfig(localRemoteConfig)));
+    lastStatus = { source: "local", detail: "已加载本地开发配置，等待后台同步" };
+  }
+}
+
 // —— 拉取 ——
 
 async function fetchUrl(url: string): Promise<RemoteConfig> {
@@ -257,6 +272,7 @@ async function fetchUrl(url: string): Promise<RemoteConfig> {
 /** 远程配置与代码内置合并：远程存在的 section 整体覆盖，未写的 section 用代码内置。 */
 function mergeRemote(code: BuiltinSet, remote: RemoteConfig): BuiltinSet {
   return {
+    accountBrandMappings: remote.accountBrandMappings ?? code.accountBrandMappings,
     apps: remote.apps ?? code.apps,
     searchFavorites: remote.searchFavorites ?? code.searchFavorites,
     tagFavorites: remote.tagFavorites ?? code.tagFavorites,
@@ -329,6 +345,12 @@ export async function refreshRemoteConfig(force = false): Promise<RemoteStatus> 
     return lastStatus;
   }
 
+  // Storage can be unavailable/full. A failed refresh must still preserve the
+  // valid definitions already used in this session, including brand mappings.
+  if (lastStatus.source !== "code" && lastStatus.source !== "error") {
+    lastStatus = { ...lastStatus, source: "cache", detail: `远程配置不可用，保留当前配置（${lastError}）` };
+    return lastStatus;
+  }
   resetBuiltinsToCode();
   lastStatus = {
     source: "error",
@@ -356,6 +378,7 @@ export function applyRemoteConfigDirect(cfg: RemoteConfig): RemoteStatus {
  * 维护者先在界面上把配置整理好（内置 + 本地），再一键生成 remote-config.json 发布。
  */
 export function buildRemoteConfigFromState(opts: {
+  accountBrandMappings?: AccountBrandMapping[];
   apps: AppInfo[];
   searchFavorites: Favorite[];
   tagFavorites: Favorite[];
@@ -365,6 +388,7 @@ export function buildRemoteConfigFromState(opts: {
 }): RemoteConfig {
   return {
     schemaVersion: SCHEMA_VERSION,
+    accountBrandMappings: opts.accountBrandMappings,
     updatedAt: new Date().toISOString(),
     apps: opts.apps,
     searchFavorites: opts.searchFavorites,

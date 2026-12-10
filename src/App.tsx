@@ -18,6 +18,7 @@ import { notify } from "./core/notify";
 import { createLogEntryPredicate } from "./core/logcat";
 import { useLogcat } from "./features/logcat/useLogcat";
 import { usePrefs } from "./features/settings/usePrefs";
+import { useAppCatalog } from "./features/appCatalog/useAppCatalog";
 import { useSavedFilters } from "./features/filters/useSavedFilters";
 import { useTestCasesStore } from "./features/testcases/useTestCasesStore";
 import {
@@ -53,12 +54,9 @@ import { WifiPanel } from "./features/devices/WifiPanel";
 import { DEFAULT_BACKDOOR } from "./core/apps";
 import type { AppInfo } from "./core/apps";
 import {
-  getBuiltinApps,
   getBuiltinSearchValues,
   getBuiltinTagValues,
-  subscribeBuiltins,
 } from "./core/builtinRegistry";
-import { refreshRemoteConfig } from "./core/remoteConfig";
 import {
   isTagBlocked,
   type TagBlockMatch,
@@ -164,7 +162,6 @@ export default function App() {
   const [audioExportStatus, setAudioExportStatus] = useState("");
   const [audioExportAvailable, setAudioExportAvailable] = useState(false);
   const [showWifi, setShowWifi] = useState(false);
-  const [apps, setApps] = useState<AppInfo[]>([]);
   const [selectedPackage, setSelectedPackage] = useState(
     logTabs.activeTab.filters.app ?? "",
   );
@@ -561,36 +558,8 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters, selectedId, tabEntries]);
 
-  // 生效应用 = 手动添加（优先）∪ 内置/远程（排除已删除的），按名称排序。
-  const effectiveApps = useMemo(() => {
-    const map = new Map<string, AppInfo>();
-    for (const a of prefs.prefs.addedApps) map.set(a.package, a);
-    for (const a of apps) {
-      if (!map.has(a.package) && !prefs.prefs.removedPackages.includes(a.package)) {
-        map.set(a.package, a);
-      }
-    }
-    const orderIndex = new Map(
-      prefs.prefs.appOrder.map((pkg, i) => [pkg, i]),
-    );
-    return [...map.values()].sort((a, b) => {
-      const ai = orderIndex.get(a.package);
-      const bi = orderIndex.get(b.package);
-      if (ai !== undefined && bi !== undefined) return ai - bi;
-      if (ai !== undefined) return -1;
-      if (bi !== undefined) return 1;
-      return a.name.localeCompare(b.name, "zh");
-    });
-  }, [
-    apps,
-    prefs.prefs.addedApps,
-    prefs.prefs.removedPackages,
-    prefs.prefs.appOrder,
-  ]);
-
-  const loadAppsList = () => {
-    setApps(getBuiltinApps());
-  };
+  const appCatalog = useAppCatalog(prefs.prefs);
+  const effectiveApps = appCatalog.apps;
 
   // —— 应用运行状态（运行中 / 已安装未运行 / 未安装），每 3 秒轮询 ——
   const [appRuntime, setAppRuntime] = useState<{
@@ -808,10 +777,10 @@ export default function App() {
     applyAppFilter(pkg);
   };
 
-  const getBackdoor = (pkg: string) =>
-    prefs.prefs.backdoorOverrides[pkg] ??
-    effectiveApps.find((app) => app.package === pkg)?.backdoor ??
-    DEFAULT_BACKDOOR;
+  const getBackdoor = (pkg: string) => {
+    if (appCatalog.backdoorErrors[pkg]) throw new Error(appCatalog.backdoorErrors[pkg]);
+    return effectiveApps.find((app) => app.package === pkg)?.backdoor ?? DEFAULT_BACKDOOR;
+  };
 
   const handleOpenBackdoor = async (pkg: string) => {
     const out = await invoke<string>("open_backdoor", {
@@ -988,16 +957,6 @@ export default function App() {
     });
   };
 
-  // 挂载时加载应用清单，并监听远程配置变化即时刷新；同时后台拉取远程配置。
-  useEffect(() => {
-    loadAppsList();
-    const unsub = subscribeBuiltins(() => setApps(getBuiltinApps()));
-    refreshRemoteConfig().then((status) => {
-      logInfo(`远程内置配置：${status.detail}`).catch(() => {});
-    });
-    return unsub;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   // 设备切换时重新解析所选应用的 PID（PID 是设备相关的）。
   useEffect(() => {
@@ -1491,6 +1450,9 @@ export default function App() {
     return (
       <>
         <ManagePage
+          appCatalog={appCatalog}
+          onSaveAccountBrand={prefs.saveAccountBrand}
+          onRemoveAccountBrand={prefs.removeAccountBrand}
           prefs={prefs.prefs}
           effectiveApps={effectiveApps}
           testCaseStore={testCaseStore}

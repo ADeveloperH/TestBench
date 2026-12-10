@@ -36,6 +36,9 @@ function loadJson(rel) {
     check(p, typeof data.schemaVersion === "number", "缺少数字类型的 schemaVersion");
     check(p, data.updatedAt === undefined || typeof data.updatedAt === "string", "updatedAt 必须是字符串");
     const sections = [
+      ["accountBrandMappings", (x) => x && Number.isSafeInteger(x.teamId) && x.teamId > 0
+        && typeof x.accountLabel === "string" && x.accountLabel.trim()
+        && typeof x.brand === "string" && /^[a-z][a-z0-9_]*$/.test(x.brand)],
       ["apps", (x) =>
         typeof x.name === "string" &&
         x.name &&
@@ -65,6 +68,10 @@ function loadJson(rel) {
         const bad = arr.findIndex((x) => !isItem(x));
         check(p, bad < 0, `「${name}」第 ${bad + 1} 项格式不正确`);
       }
+    }
+    if (Array.isArray(data.accountBrandMappings)) {
+      const keys = data.accountBrandMappings.map((m) => `${m.teamId}:${String(m.accountLabel).trim().toLowerCase()}`);
+      check(p, new Set(keys).size === keys.length, "账号品牌映射的团队与账号标签不能重复");
     }
     if (Array.isArray(data.tagBlockRules)) {
       const ids = data.tagBlockRules.map((rule) => rule.id);

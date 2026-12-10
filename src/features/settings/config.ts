@@ -6,6 +6,7 @@ import type { SavedFilter } from "../filters/useSavedFilters";
 import type { Favorite, Prefs } from "./usePrefs";
 import type { TagBlockRule } from "../../core/tagBlockRules";
 import { getBuiltinTestCaseIds } from "../../core/builtinRegistry";
+import { parseAccountBrandMappings, readHiddenBrandKeys, mergeImportedBrandConfig } from "../../core/accountBrands";
 
 export interface ExportConfig {
   version: number;
@@ -19,6 +20,8 @@ const CONFIG_VERSION = 2;
 
 function defaultPrefs(): Prefs {
   return {
+    accountBrandMappings: [],
+    removedAccountBrandKeys: [],
     searchFavorites: [],
     searchHistory: [],
     tagFavorites: [],
@@ -91,6 +94,8 @@ function normalizePrefs(p: Partial<Prefs> | undefined): Prefs {
   if (!p) return base;
   return {
     searchFavorites: Array.isArray(p.searchFavorites) ? p.searchFavorites : [],
+    accountBrandMappings: p.accountBrandMappings === undefined ? [] : parseAccountBrandMappings(p.accountBrandMappings),
+    removedAccountBrandKeys: readHiddenBrandKeys(p.removedAccountBrandKeys),
     searchHistory: Array.isArray(p.searchHistory) ? p.searchHistory : [],
     tagFavorites: Array.isArray(p.tagFavorites) ? p.tagFavorites : [],
     tagHistory: Array.isArray(p.tagHistory) ? p.tagHistory : [],
@@ -183,6 +188,7 @@ function mergeOrder(localOrder: string[], importedOrder: string[]): string[] {
 
 function mergePrefs(local: Prefs, imported: Prefs): Prefs {
   return {
+    ...mergeImportedBrandConfig(local, imported),
     searchFavorites: mergeFavorites(local.searchFavorites, imported.searchFavorites),
     searchHistory: mergeHistory(local.searchHistory, imported.searchHistory),
     tagFavorites: mergeFavorites(local.tagFavorites, imported.tagFavorites),
