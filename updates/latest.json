@@ -1,27 +1,27 @@
 {
-  "version": "1.0.9",
-  "notes": "新增日志存储管理：可在“设置 → 通用 → 日志存储”查看原始日志占用，调整自动清理规则，或手动清理历史日志。\n默认保留7天，容量目标1 GB；已有历史首次启用前先预览并确认删除数量和预计释放空间。\n当前会话、停止后保留的当前会话及导出中的日志受保护；完整日志导出在后台进行，避免长时间阻塞采集。",
-  "pub_date": "2026-11-20T09:59:49.658Z",
+  "version": "1.0.11",
+  "notes": "新增已安装应用签名证书查询：在“工具 → 应用工具 → 应用诊断”中搜索并选择设备应用，读取和复制当前签名证书的 SHA-256 指纹。\n指纹统一为小写、无冒号；多个当前证书去重排序后以英文逗号连接，不包含签名轮换历史。\n读取失败显示具体原因，支持刷新应用和重新读取；适配深浅主题、窄窗口和长指纹显示。",
+  "pub_date": "2026-12-10T04:51:09.155Z",
   "platforms": {
     "darwin-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUY3gzSWM4YmlDVkdjZ0Z2a1dpTm91RXg3WThUNm9PelEvaWQ1MHl3MVBWQndQVHZwMjlKUnJ1MHNZZ2lacTUyWkRVQ1NCK2VQbDByWktUWjFQTURWTzQ0NVUyMjhIQ0FRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1MTY4MTg1CWZpbGU6VGVzdEJlbmNoLmFwcC50YXIuZ3oKQ1ZzcWhIclZ4SUZPSXNlcmJNNFRqZklmOWxoU3NTZG51UFkrSDNjVnc0Z001SVdNeUIxSGI0SW5mQVA1eG5jSFNMb2hmZ3JuUlJXaFh0VFZ4WDBVQXc9PQo=",
-      "url": "https://github.com/ADeveloperH/TestBench/releases/download/v1.0.9/TestBench_arm64.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUY3gzSWM4YmlDVkRaOGs5NWNNNk1SVDFpV1NBNitPbENjUld5T2FBVC9GYTlQQTlqMjEwRFozblMrbzdtd0tYTlVvSEtmdmdwS3Z6ZWRrYkRyZ09DL2U1bnYrQVF4Z3cwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODc3OTI2CWZpbGU6VGVzdEJlbmNoLmFwcC50YXIuZ3oKaDJLS1R2ejgxRzYyS0RUR0JaekhPeEdHb0VFRFRlU3gvRWxTM3U5R0FMWFVJZEJ1RklUaFhFOHJJVnRIMi90K3NiSFFMWVNmRDRSbWFFVFVEa2xnQ3c9PQo=",
+      "url": "https://github.com/ADeveloperH/TestBench/releases/download/v1.0.11/TestBench_arm64.app.tar.gz"
     },
     "darwin-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUY3gzSWM4YmlDVk0ybHZMN2NLcit1Zmg4WUFZNlJqUElid1B2OHFjS2UvZVY0SUtJS0dtOTcrblFhNWxkNXhFK3p1NXhoS0dzTkF0U3JUeXMzZlQ1d1lKTXAzMWljTHdzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1MTY4NjM4CWZpbGU6VGVzdEJlbmNoLmFwcC50YXIuZ3oKTmNETnhPNnE0b0JKZzVDNDdtZWFpUll3L2NRM0FRa1IyS1BiVzFpajJhb0pROVdWUEtycFluaFRrc2dXclphd3lKN3Y5bTBEeTJybHFDUHdQR2pPQ0E9PQo=",
-      "url": "https://github.com/ADeveloperH/TestBench/releases/download/v1.0.9/TestBench_x64.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUY3gzSWM4YmlDVktKQUVINWFlQStDZ1FQSzV3QitvdDNTQ0dMdFdpMWd0REgrWW0wSFNrajhVZ1EvNUZEcmc3VjhjcjdxUDVUMDAzTSszYldmM1Fvc3krSUw5cmp2UXdBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODc4MTI5CWZpbGU6VGVzdEJlbmNoLmFwcC50YXIuZ3oKdFJRZStaa05sZXNiQkw5aElqeVRBeXYyRDQ0ck5CTXN6TENIeE4wTkJReHQ1dnhlQ085NGpNc2tSRzhhd0RNeUNPVHFkYzZXYy83amNkNHMzWTg2QkE9PQo=",
+      "url": "https://github.com/ADeveloperH/TestBench/releases/download/v1.0.11/TestBench_x64.app.tar.gz"
     },
     "windows-x86_64-nsis": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUY3gzSWM4YmlDVkJkTDlycDZVVm1nejNnVVpWMko2VXNHaGNwbWVoamZoeDFnZVlDL0c4Q3FmQ29yVUYvaEZ4Y2gvb3RVVEpBNDJXTlROaFdVLzJUc0JLUkxuOElKdEFBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1MTY4MzQ2CWZpbGU6VGVzdEJlbmNoXzEuMC45X3g2NC1zZXR1cC5leGUKV0ZCOGU2U21jS3E0QURnR05aZzc4RlFTRklCNDlydFd3NDdOQk5iTjdzRkdUTkVYekxlYkJhZ3ZjUHFIVEVHQUtyK2RqRUJ1dUZ4VGlPTUxwWTZPRFE9PQo=",
-      "url": "https://github.com/ADeveloperH/TestBench/releases/download/v1.0.9/TestBench_1.0.9_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUY3gzSWM4YmlDVlBRanY3cjBuWDBHdGtHYzNwdDdRNmQ2YnU0UXkyTERTdmJtdktyYmJKZ3ZsZVJvcjFra2hkOWFmcWNTZmRIV1lNemZQcmVqdE1BYldKMjg3ZmlVREFrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODc4MDM5CWZpbGU6VGVzdEJlbmNoXzEuMC4xMV94NjQtc2V0dXAuZXhlClVlT0NHbXRzb2ZZY0FMYUVsWGhrajhwcnR0aENyTjU3aXZIbWwySEFya0ZscS9ZMDJpS1VVcVk4bGZzNmU5dXdmUDA2NFJFckFsMlplU081NXAvcURRPT0K",
+      "url": "https://github.com/ADeveloperH/TestBench/releases/download/v1.0.11/TestBench_1.0.11_x64-setup.exe"
     },
     "windows-x86_64-msi": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUY3gzSWM4YmlDVkZjRUlSRkFZYm5LNHZoVzFsMXo3WVBzTU5GUzNGVGFFK3FNNnBhSHVTbGNrOWg2U1hkU0l4RHF3NnhEVkMxL2FXOXJpV3pTRFhmSVcvajZKNlcxWVFJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1MTY4MzQ2CWZpbGU6VGVzdEJlbmNoXzEuMC45X3g2NF9lbi1VUy5tc2kKc3M5UWRPYnN6R3VLWStIKzZSVy9tQjltSU00enkrcGVuTVRabU9UY21ZcnJZYVVWbW9BVkRvUmJBdGU0L29MVkN6NnFBVTlQR1MxMjUvL1FWTWlEQUE9PQo=",
-      "url": "https://github.com/ADeveloperH/TestBench/releases/download/v1.0.9/TestBench_1.0.9_x64_en-US.msi"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUY3gzSWM4YmlDVk5vdm5TeHZTaTllNWEzUks2RGl5QUFrT0lvYjB4QjJsME5KY1JxeTA3MUZFYjM0SFlVSEhnUVBUY3E4YzVMSXhGVmV6S1QxVGMrcTRSamI4QUNpR2dnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODc4MDM4CWZpbGU6VGVzdEJlbmNoXzEuMC4xMV94NjRfZW4tVVMubXNpClFXc0ljUjQxa3FIaHh2ZVpaenlEV0x3Q0xLSmo2dVJoNTRzWU5EL0VPTmVnWFcwd0VaS1d0aHAzb0RWaHRrd1FmQzZTOUUxcHgrMm45UnpvakpjaEJBPT0K",
+      "url": "https://github.com/ADeveloperH/TestBench/releases/download/v1.0.11/TestBench_1.0.11_x64_en-US.msi"
     },
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUY3gzSWM4YmlDVkJkTDlycDZVVm1nejNnVVpWMko2VXNHaGNwbWVoamZoeDFnZVlDL0c4Q3FmQ29yVUYvaEZ4Y2gvb3RVVEpBNDJXTlROaFdVLzJUc0JLUkxuOElKdEFBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1MTY4MzQ2CWZpbGU6VGVzdEJlbmNoXzEuMC45X3g2NC1zZXR1cC5leGUKV0ZCOGU2U21jS3E0QURnR05aZzc4RlFTRklCNDlydFd3NDdOQk5iTjdzRkdUTkVYekxlYkJhZ3ZjUHFIVEVHQUtyK2RqRUJ1dUZ4VGlPTUxwWTZPRFE9PQo=",
-      "url": "https://github.com/ADeveloperH/TestBench/releases/download/v1.0.9/TestBench_1.0.9_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUY3gzSWM4YmlDVlBRanY3cjBuWDBHdGtHYzNwdDdRNmQ2YnU0UXkyTERTdmJtdktyYmJKZ3ZsZVJvcjFra2hkOWFmcWNTZmRIV1lNemZQcmVqdE1BYldKMjg3ZmlVREFrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODc4MDM5CWZpbGU6VGVzdEJlbmNoXzEuMC4xMV94NjQtc2V0dXAuZXhlClVlT0NHbXRzb2ZZY0FMYUVsWGhrajhwcnR0aENyTjU3aXZIbWwySEFya0ZscS9ZMDJpS1VVcVk4bGZzNmU5dXdmUDA2NFJFckFsMlplU081NXAvcURRPT0K",
+      "url": "https://github.com/ADeveloperH/TestBench/releases/download/v1.0.11/TestBench_1.0.11_x64-setup.exe"
     }
   }
 }
